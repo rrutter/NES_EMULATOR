@@ -249,7 +249,7 @@ export class Apu2A03 {
         } else {
             // Log for Node.js or debugging
             if (sample > 0) {
-                console.log(`APU Sample: ${sample.toFixed(4)} (Pulse1: ${this.pulse1.output}, Pulse2: ${this.pulse2.output}, Triangle: ${this.triangle.output})`);
+               // console.log(`APU Sample: ${sample.toFixed(4)} (Pulse1: ${this.pulse1.output}, Pulse2: ${this.pulse2.output}, Triangle: ${this.triangle.output})`);
             }
         }
     }

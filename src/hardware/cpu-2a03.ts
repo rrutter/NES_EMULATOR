@@ -571,7 +571,7 @@ export class Cpu2A03 {
     };
 
     triggerNMI() {
-        console.log('NMI triggered at PC=0x' + this.PC.toString(16).padStart(4, '0'));
+      //  console.log('NMI triggered at PC=0x' + this.PC.toString(16).padStart(4, '0'));
         this.push((this.PC >> 8) & 0xFF);
         this.push(this.PC & 0xFF);
         this.push(this.SR | 0x20); // Set B=0, unused=1

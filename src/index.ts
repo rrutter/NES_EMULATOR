@@ -63,10 +63,10 @@ class NesEmulator {
         const ppu = (this.emulator as any).bus.getPpu();
         const imageData = ppu.renderFrame();
         if (imageData) {
-            console.log('Applying ImageData to canvas');
+          //  console.log('Applying ImageData to canvas');
             this.ctx.putImageData(imageData, 0, 0);
         } else {
-            console.log('No ImageData to render, clearing canvas');
+         //   console.log('No ImageData to render, clearing canvas');
             this.ctx.fillStyle = 'black';
             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         }

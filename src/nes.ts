@@ -24,7 +24,6 @@ export class Nes implements MemoryBus {
 
     read(address: number): number {
         address &= 0xFFFF;
-        //console.log(`Read: 0x${address.toString(16).padStart(4, '0')}`);
         if (address < 0x2000) {
             return this.ram[address & 0x07FF];
         } else if (address < 0x4000) {
@@ -40,11 +39,17 @@ export class Nes implements MemoryBus {
     write(address: number, value: number): void {
         address &= 0xFFFF;
         value &= 0xFF;
-        //console.log(`Write: 0x${address.toString(16).padStart(4, '0')} = 0x${value.toString(16).padStart(2, '0')}`);
         if (address < 0x2000) {
             this.ram[address & 0x07FF] = value;
         } else if (address < 0x4000) {
             this.ppu.write(address & 0x2007, value);
+        } else if (address === 0x4014) {
+            // OAM DMA
+            const startAddr = value << 8; // CPU address (value * 256)
+            for (let i = 0; i < 256; i++) {
+                this.ppu.write(0x2004, this.read(startAddr + i));
+            }
+            // console.log(`OAMDMA: Transferred 256 bytes from 0x${startAddr.toString(16)} to OAM`);
         } else if (address >= 0x4000 && address <= 0x4017) {
             this.apu.write(address, value);
         } else if (address >= 0x8000) {
