@@ -15,10 +15,10 @@ export class Nes implements MemoryBus {
     private apu: Apu2A03;
     private cartridge: NromCartridge;
 
-    constructor(cartridge: NromCartridge) {
+    constructor(cartridge: NromCartridge, mirroring: 'horizontal' | 'vertical') {
         this.cartridge = cartridge;
         this.cpu = new Cpu2A03(this);
-        this.ppu = new Ppu2C02(this, this.cpu);
+        this.ppu = new Ppu2C02(this, this.cpu, mirroring);
         this.apu = new Apu2A03(this);
     }
 

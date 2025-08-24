@@ -1,6 +1,6 @@
 import { Emulator } from './emulator';
 
-async function loadRom(url: string): Promise<{ prgRom: Uint8Array; chrRom: Uint8Array }> {
+async function loadRom(url: string): Promise<{ prgRom: Uint8Array; chrRom: Uint8Array; mirroring: 'horizontal' | 'vertical' }> {
     const response = await fetch(url);
     const buffer = await response.arrayBuffer();
     const file = new Uint8Array(buffer);
@@ -8,7 +8,9 @@ async function loadRom(url: string): Promise<{ prgRom: Uint8Array; chrRom: Uint8
     const chrSize = file[5] * 0x2000; // CHR ROM size
     const prgRom = file.slice(16, 16 + prgSize);
     const chrRom = chrSize ? file.slice(16 + prgSize, 16 + prgSize + chrSize) : new Uint8Array(0x2000);
-    return { prgRom, chrRom };
+    const flags6 = file[6];
+    const mirroring = (flags6 & 0x01) ? 'vertical' : 'horizontal';
+    return { prgRom, chrRom, mirroring };
 }
 
 class NesEmulator {
@@ -18,8 +20,8 @@ class NesEmulator {
     private running: boolean = false;
     private animationFrameId: number | null = null;
 
-    constructor(prgRom: Uint8Array, chrRom: Uint8Array, canvasId: string) {
-        this.emulator = new Emulator(prgRom, chrRom);
+    constructor(prgRom: Uint8Array, chrRom: Uint8Array, mirroring: 'horizontal' | 'vertical', canvasId: string) {
+        this.emulator = new Emulator(prgRom, chrRom, mirroring);
         this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
         this.ctx = this.canvas.getContext('2d')!;
         this.ctx.imageSmoothingEnabled = false; // Pixelated rendering
@@ -45,9 +47,9 @@ class NesEmulator {
         this.renderFrame();
     }
 
-    loadNewRom(prgRom: Uint8Array, chrRom: Uint8Array) {
+    loadNewRom(prgRom: Uint8Array, chrRom: Uint8Array, mirroring: 'horizontal' | 'vertical') {
         this.stop();
-        this.emulator = new Emulator(prgRom, chrRom);
+        this.emulator = new Emulator(prgRom, chrRom, mirroring);
     }
 
     private runFrame() {
@@ -72,8 +74,8 @@ class NesEmulator {
 }
 
 async function main() {
-    const { prgRom, chrRom } = await loadRom('roms/nestest.nes');
-    const emulator = new NesEmulator(prgRom, chrRom, 'nes-screen');
+    const { prgRom, chrRom, mirroring } = await loadRom('roms/nestest.nes');
+    const emulator = new NesEmulator(prgRom, chrRom, mirroring, 'nes-screen');
 
     // Setup controls
     document.getElementById('start')!.addEventListener('click', () => emulator.start());
@@ -86,8 +88,8 @@ async function main() {
         if (input.files && input.files[0]) {
             const file = input.files[0];
             const buffer = await file.arrayBuffer();
-            const { prgRom, chrRom } = await loadRom(URL.createObjectURL(file));
-            emulator.loadNewRom(prgRom, chrRom);
+            const { prgRom, chrRom, mirroring } = await loadRom(URL.createObjectURL(file));
+            emulator.loadNewRom(prgRom, chrRom, mirroring);
         }
     });
 }

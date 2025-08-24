@@ -4,9 +4,9 @@ import { NromCartridge } from './hardware/cartridge';
 export class Emulator {
     private bus: MemoryBus;
 
-    constructor(prgRom: Uint8Array = new Uint8Array(0x4000), chrRom: Uint8Array = new Uint8Array(0x2000)) {
+    constructor(prgRom: Uint8Array = new Uint8Array(0x4000), chrRom: Uint8Array = new Uint8Array(0x2000), mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         const cartridge = new NromCartridge(prgRom, chrRom);
-        this.bus = new Nes(cartridge);
+        this.bus = new Nes(cartridge, mirroring);
     }
 
     stepFrame() {

@@ -24,6 +24,10 @@ export class Ppu2C02 {
     private tempAddr: number = 0;
     private fineX: number = 0;
 
+    // Latched scroll values
+    private latchedVramAddr: number = 0;
+    private latchedFineX: number = 0;
+
     // Memory
     private vram: Uint8Array = new Uint8Array(0x4000); // 16KB VRAM
     private oam: Uint8Array = new Uint8Array(256); // Sprite OAM
@@ -59,6 +63,8 @@ export class Ppu2C02 {
         this.vramAddr = 0;
         this.tempAddr = 0;
         this.fineX = 0;
+        this.latchedVramAddr = 0;
+        this.latchedFineX = 0;
         this.cycles = 0;
         this.scanline = 0;
         this.frame = 0;
@@ -71,31 +77,32 @@ export class Ppu2C02 {
     step(cpuCycles: number): void {
         const ppuCycles = cpuCycles * 3; // 3 PPU cycles per CPU cycle
         this.cycles += ppuCycles;
-        //console.log(`PPU: Adding ${ppuCycles} cycles, Total Cycles ${this.cycles}`);
 
         const totalPpuCyclesPerFrame = 89342; // 262 * 341
-
-        if (this.cycles >= totalPpuCyclesPerFrame) {
-            this.cycles -= totalPpuCyclesPerFrame;
-            this.scanline = 0;
-            this.isVBlank = false;
-            this.ppustatus &= ~0x80; // Clear VBlank flag at frame start
-            this.renderFrame();
-            this.frame++;
-            // console.log(`PPU: Frame ${this.frame} completed, Remaining Cycles ${this.cycles}, ppumask: 0x${this.ppumask.toString(16)}`);
-        }
 
         // Update scanline based on total cycles
         const currentScanline = Math.floor((this.cycles % totalPpuCyclesPerFrame) / 341);
         if (currentScanline !== this.scanline) {
             this.scanline = currentScanline;
-            //console.log(`PPU: Advanced to Scanline ${this.scanline}, Cycles ${this.cycles % 341}, ppumask: 0x${this.ppumask.toString(16)}`);
             if (this.scanline === 241 && !this.isVBlank) {
                 this.isVBlank = true;
                 this.ppustatus |= 0x80; // Set VBlank flag
-                // console.log(`PPU: VBlank start, Frame ${this.frame}, ppustatus: 0x${this.ppustatus.toString(16)}`);
                 if (this.ppuctrl & 0x80) this.cpu.triggerNMI(); // Trigger NMI if enabled
+            } else if (this.scanline === 0 && this.isVBlank) {
+                // Latch scroll values at end of VBlank (pre-render scanline)
+                this.latchedVramAddr = this.vramAddr;
+                this.latchedFineX = this.fineX;
+                this.isVBlank = false;
+                this.ppustatus &= ~0x80; // Clear VBlank flag
+                this.renderFrame();
+                this.frame++;
+                // console.log(`PPU: Frame ${this.frame} completed, vramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}`);
             }
+        }
+
+        if (this.cycles >= totalPpuCyclesPerFrame) {
+            this.cycles -= totalPpuCyclesPerFrame;
+            this.scanline = 0;
         }
     }
 
@@ -107,7 +114,6 @@ export class Ppu2C02 {
                 this.ppustatus &= ~0x80; // Clear VBlank flag on read
                 this.scrollWriteToggle = false;
                 this.addrWriteToggle = false;
-                // console.log(`PPU Read: 0x2002 returned 0x${status.toString(16).padStart(2, '0')}`);
                 return status;
             case 0x4: // OAMDATA
                 return this.oam[this.oamaddr];
@@ -127,7 +133,7 @@ export class Ppu2C02 {
     write(address: number, value: number): void {
         address &= 0x7; // Mirror 0x2000–0x3FFF to 0x2000–0x2007
         value &= 0xFF;
-        // console.log(`PPU Write: 0x${(0x2000 + address).toString(16).padStart(4, '0')} = 0x${value.toString(16).padStart(2, '0')}`);
+        // console.log(`PPU Write 0x${(0x2000 + address).toString(16)}: value=0x${value.toString(16)}`);
         switch (address) {
             case 0x0: // PPUCTRL
                 this.ppuctrl = value;
@@ -151,6 +157,7 @@ export class Ppu2C02 {
                     this.tempAddr = (this.tempAddr & ~0x73E0) | ((value & 0x7) << 12) | ((value >> 3) << 5);
                     this.scrollWriteToggle = false;
                 }
+                // console.log(`PPUSCROLL: fineX=${this.fineX}, tempAddr=0x${this.tempAddr.toString(16)}`);
                 break;
             case 0x6: // PPUADDR
                 if (!this.addrWriteToggle) {
@@ -161,6 +168,7 @@ export class Ppu2C02 {
                     this.vramAddr = this.tempAddr;
                     this.addrWriteToggle = false;
                 }
+                // console.log(`PPUADDR: vramAddr=0x${this.vramAddr.toString(16)}`);
                 break;
             case 0x7: // PPUDATA
                 this.writeVram(this.vramAddr, value);
@@ -176,23 +184,19 @@ export class Ppu2C02 {
     private readVram(address: number): number {
         address &= 0x3FFF;
         if (address < 0x2000) {
-            // Fetch from cartridge CHR ROM (pattern tables)
             return (this.bus as any).cartridge.read(address);
         } else if (address >= 0x3F00) {
             return this.palette[address & 0x1F];
         } else if (address >= 0x2000 && address < 0x3000) {
-            // Nametables with mirroring
             return this.vram[this.getMirroredNametableAddress(address)];
         }
-        // Mirrors or invalid: return 0
         return 0;
     }
 
     private writeVram(address: number, value: number): void {
         address &= 0x3FFF;
         if (address < 0x2000) {
-            // Ignore writes to CHR ROM (read-only for NROM)
-            return;
+            return; // Ignore CHR ROM writes
         } else if (address >= 0x3F00) {
             this.palette[address & 0x1F] = value;
         } else if (address >= 0x2000 && address < 0x3000) {
@@ -214,63 +218,61 @@ export class Ppu2C02 {
     }
 
     private renderFrame(): ImageData | null {
-        if (!(this.ppumask & 0x18)) { // No background or sprite rendering enabled
-            this.frame++;
-            // console.log(`Frame ${this.frame} completed (no rendering), ppumask: 0x${this.ppumask.toString(16)}`);
+        if (!(this.ppumask & 0x08)) { // Background rendering disabled
             return null;
         }
 
         const imageData = new ImageData(256, 240);
         const data = imageData.data;
+        const patternBase = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table
 
-        // Base nametable from PPUCTRL (bits 0-1)
-        const baseNametable = (this.ppuctrl & 0x03) << 10;
-        const ntAddr = 0x2000 | baseNametable;
-        const attrAddr = ntAddr + 0x3C0; // Attribute table
-        const patternBase = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table select
+        // Scroll components (only horizontal scroll)
+        const fineX = this.latchedFineX;
+        const baseNt = (this.latchedVramAddr >> 10) & 0x3; // Bits 10-11 for nametable
+        const ntOffset = baseNt << 10; // Fixed nametable
+        const ntAddr = 0x2000 | ntOffset;
+        const attrAddr = ntAddr + 0x3C0;
 
-        for (let y = 0; y < 30; y++) {
-            for (let x = 0; x < 32; x++) {
-                const tileIndex = this.readVram(ntAddr + y * 32 + x);
+        for (let screenY = 0; screenY < 240; screenY++) {
+            const tileY = Math.floor(screenY / 8); // No vertical scroll
+            const py = screenY % 8;
+
+            for (let screenX = 0; screenX < 256; screenX++) {
+                // Horizontal scroll with fineX
+                const totalPixelX = (screenX + fineX) % 256; // Wrap at 256 pixels
+                const tileX = Math.floor(totalPixelX / 8) % 32;
+                const px = totalPixelX % 8;
+
+                // Fetch tile and attribute
+                const tileIndex = this.readVram(ntAddr + tileY * 32 + tileX);
                 const tileAddr = patternBase + tileIndex * 16;
-
-                // Get attribute byte for palette high bits
-                const attrX = Math.floor(x / 4);
-                const attrY = Math.floor(y / 4);
+                const attrX = Math.floor(tileX / 4);
+                const attrY = Math.floor(tileY / 4);
                 const attrByte = this.readVram(attrAddr + attrY * 8 + attrX);
-                const quadY = (y % 4 >= 2) ? 1 : 0;
-                const quadX = (x % 4 >= 2) ? 1 : 0;
+                const quadX = (tileX % 4 >= 2) ? 1 : 0;
+                const quadY = (tileY % 4 >= 2) ? 1 : 0;
                 const attrShift = (quadY * 2 + quadX) * 2;
                 const palHigh = (attrByte >> attrShift) & 0x03;
 
-                // Decode 8x8 tile
-                for (let py = 0; py < 8; py++) {
-                    const lowByte = this.readVram(tileAddr + py);
-                    const highByte = this.readVram(tileAddr + py + 8);
-                    for (let px = 0; px < 8; px++) {
-                        const bitLow = (lowByte >> (7 - px)) & 0x01;
-                        const bitHigh = (highByte >> (7 - px)) & 0x01;
-                        const palIdx = (bitHigh << 1) | bitLow;
+                // Decode pixel
+                const lowByte = this.readVram(tileAddr + py);
+                const highByte = this.readVram(tileAddr + py + 8);
+                const bitLow = (lowByte >> (7 - px)) & 0x01;
+                const bitHigh = (highByte >> (7 - px)) & 0x01;
+                const palIdx = (bitHigh << 1) | bitLow;
 
-                        // Color: 0 is transparent (universal BG), else from palette
-                        const colorIdx = (palIdx === 0) ? 0 : (palHigh * 4 + palIdx);
-                        const color = this.getColor(this.palette[colorIdx & 0x1F]);
-
-                        // Set pixel
-                        const pixelX = x * 8 + px;
-                        const pixelY = y * 8 + py;
-                        const idx = (pixelY * 256 + pixelX) * 4;
-                        data[idx] = color.r;
-                        data[idx + 1] = color.g;
-                        data[idx + 2] = color.b;
-                        data[idx + 3] = 255;
-                    }
-                }
+                // Set pixel
+                const colorIdx = palIdx === 0 ? 0 : (palHigh * 4 + palIdx);
+                const color = this.getColor(this.palette[colorIdx & 0x1F]);
+                const idx = (screenY * 256 + screenX) * 4;
+                data[idx] = color.r;
+                data[idx + 1] = color.g;
+                data[idx + 2] = color.b;
+                data[idx + 3] = 255;
             }
         }
 
-        this.frame++;
-        // console.log(`Rendered frame: ${this.frame}`);
+        // console.log(`Rendered frame ${this.frame}, vramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${fineX}, baseNt=${baseNt}, ppumask=0x${this.ppumask.toString(16)}`);
         return imageData;
     }
 
