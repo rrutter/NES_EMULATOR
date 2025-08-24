@@ -1,4 +1,9 @@
-export class Cpu6502 {
+interface MemoryBus {
+    read(address: number): number;
+    write(address: number, value: number): void;
+}
+
+export class Cpu2A03 {
     A: number = 0; // Accumulator
     X: number = 0; // X register
     Y: number = 0; // Y register
@@ -6,41 +11,44 @@ export class Cpu6502 {
     PC: number = 0; // Program counter
     SR: number = 0x34; // Status register (N V 1 B D I Z C), init with I=1, unused=1
 
-    private memory: Uint8Array = new Uint8Array(0x10000); // 64KB memory (placeholder for NES bus)
     private cycles: number = 0; // Cycle counter for timing
-
-    // Addressing mode results
     private addrResult: { address: number; pageCrossed: boolean } = { address: 0, pageCrossed: false };
+    private bus: MemoryBus; // NES memory bus
 
-    constructor() {
+    constructor(bus: MemoryBus) {
+        this.bus = bus;
         this.reset();
     }
 
-    // Reset: Load PC from vector, set initial state
+    // Helper to pad hex strings (replaces padStart)
+    private padHex(value: number, width: number): string {
+        const hex = value.toString(16).toUpperCase();
+        return '0'.repeat(Math.max(0, width - hex.length)) + hex;
+    }
+
     reset() {
         this.PC = this.read16(0xFFFC); // Reset vector
+        console.log(`CPU Reset: PC set to 0x${this.PC.toString(16).padStart(4, '0')}`);
         this.SP = 0xFF;
         this.A = this.X = this.Y = 0;
         this.SR = 0x34; // I=1, unused bit 5=1
-        this.cycles = 7; // Reset takes 7 cycles
+        this.cycles = 7;
     }
 
-    // Memory access (replace with NES bus later)
     read(address: number): number {
-        return this.memory[address & 0xFFFF];
+        return this.bus.read(address & 0xFFFF);
     }
 
     write(address: number, value: number) {
-        this.memory[address & 0xFFFF] = value & 0xFF;
+        this.bus.write(address & 0xFFFF, value & 0xFF);
     }
 
     read16(address: number): number {
         const lo = this.read(address);
-        const hi = this.read(address + 1);
+        const hi = this.read((address + 1) & 0xFFFF);
         return (hi << 8) | lo;
     }
 
-    // Stack operations
     push(value: number) {
         this.write(0x0100 + this.SP, value);
         this.SP = (this.SP - 1) & 0xFF;
@@ -64,7 +72,7 @@ export class Cpu6502 {
         return (this.SR & flag) !== 0;
     }
 
-    // Addressing modes (unchanged)
+    // Addressing modes
     private addrImmediate(): void {
         this.addrResult = { address: this.PC++, pageCrossed: false };
     }
@@ -104,7 +112,6 @@ export class Cpu6502 {
     private addrIndirect(): void {
         const ptr = this.read16(this.PC);
         this.PC += 2;
-        // 6502 bug: if low byte is 0xFF, high byte fetched from same page
         const lo = this.read(ptr);
         const hi = this.read((ptr & 0xFF00) | ((ptr + 1) & 0xFF));
         this.addrResult = { address: (hi << 8) | lo, pageCrossed: false };
@@ -126,32 +133,32 @@ export class Cpu6502 {
         this.addrResult = { address: addr, pageCrossed: (base & 0xFF00) !== (addr & 0xFF00) };
     }
 
-    // Instruction implementations (unchanged, except for comments)
+    // Instruction implementations
     private ADC() {
+        if (this.getFlag(0x08)) console.warn("Decimal mode set but ignored (NES)");
         const value = this.read(this.addrResult.address);
         const carry = this.getFlag(0x01) ? 1 : 0;
         const sum = this.A + value + carry;
         const overflow = ((this.A ^ sum) & (value ^ sum) & 0x80) !== 0;
         this.A = sum & 0xFF;
-        this.setFlag(0x01, sum > 0xFF); // Carry
-        this.setFlag(0x40, overflow); // Overflow
+        this.setFlag(0x01, sum > 0xFF);
+        this.setFlag(0x40, overflow);
         this.updateZN(this.A);
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
-        // NES ignores D flag; no BCD here
     }
 
     private SBC() {
+        if (this.getFlag(0x08)) console.warn("Decimal mode set but ignored (NES)");
         const value = this.read(this.addrResult.address);
         const oldA = this.A;
         const borrow = this.getFlag(0x01) ? 0 : 1;
         const result = this.A - value - borrow;
         const overflow = ((oldA ^ value) & (oldA ^ result) & 0x80) !== 0;
         this.A = result & 0xFF;
-        this.setFlag(0x01, result >= 0); // Carry
-        this.setFlag(0x40, overflow); // Overflow
+        this.setFlag(0x01, result >= 0);
+        this.setFlag(0x40, overflow);
         this.updateZN(this.A);
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
-        // NES ignores D flag; no BCD here
     }
 
     private AND() {
@@ -171,9 +178,9 @@ export class Cpu6502 {
 
     private BIT() {
         const value = this.read(this.addrResult.address);
-        this.setFlag(0x02, (this.A & value) === 0); // Zero
-        this.setFlag(0x80, (value & 0x80) !== 0); // Negative
-        this.setFlag(0x40, (value & 0x40) !== 0); // Overflow
+        this.setFlag(0x02, (this.A & value) === 0);
+        this.setFlag(0x80, (value & 0x80) !== 0);
+        this.setFlag(0x40, (value & 0x40) !== 0);
     }
 
     private CMP() {
@@ -330,11 +337,11 @@ export class Cpu6502 {
     }
 
     private CLC() { this.setFlag(0x01, false); }
-    private CLD() { this.setFlag(0x08, false); } // Sets flag but no effect in NES (BCD disabled)
+    private CLD() { this.setFlag(0x08, false); } // Sets flag but no effect in NES
     private CLI() { this.setFlag(0x04, false); }
     private CLV() { this.setFlag(0x40, false); }
     private SEC() { this.setFlag(0x01, true); }
-    private SED() { this.setFlag(0x08, true); } // Sets flag but no effect in NES (BCD disabled)
+    private SED() { this.setFlag(0x08, true); } // Sets flag but no effect in NES
     private SEI() { this.setFlag(0x04, true); }
 
     private JMP() {
@@ -397,18 +404,8 @@ export class Cpu6502 {
     private PHP() { this.push(this.SR | 0x30); }
     private PLP() { this.SR = this.pull() & 0xEF | 0x20; }
 
-    // Interrupt handling (fixed SR push: B=0 for hardware interrupts)
-    triggerNMI() {
-        this.push((this.PC >> 8) & 0xFF);
-        this.push(this.PC & 0xFF);
-        this.push(this.SR | 0x20); // B=0, unused=1
-        this.setFlag(0x04, true);
-        this.PC = this.read16(0xFFFA);
-        this.cycles += 7;
-    }
-
     triggerIRQ() {
-        if (!this.getFlag(0x04)) { // Only if I flag clear
+        if (!this.getFlag(0x04)) {
             this.push((this.PC >> 8) & 0xFF);
             this.push(this.PC & 0xFF);
             this.push(this.SR | 0x20); // B=0, unused=1
@@ -418,9 +415,9 @@ export class Cpu6502 {
         }
     }
 
-    // Opcode table (now complete)
+    // Opcode table
     private opcodes: { [key: number]: { exec: () => void; mode: () => void; bytes: number; cycles: number } } = {
-        0x00: { exec: () => this.BRK(), mode: () => {}, bytes: 1, cycles: 7 }, // BRK
+        0x00: { exec: () => this.BRK(), mode: () => {}, bytes: 1, cycles: 7 },
         0x01: { exec: () => this.ORA(), mode: () => this.addrIndexedIndirect(), bytes: 2, cycles: 6 },
         0x05: { exec: () => this.ORA(), mode: () => this.addrZeroPage(), bytes: 2, cycles: 3 },
         0x06: { exec: () => this.ASL(), mode: () => this.addrZeroPage(), bytes: 2, cycles: 5 },
@@ -429,7 +426,7 @@ export class Cpu6502 {
         0x0A: { exec: () => { this.addrResult.address = -1; this.ASL(); }, mode: () => {}, bytes: 1, cycles: 2 },
         0x0D: { exec: () => this.ORA(), mode: () => this.addrAbsolute(), bytes: 3, cycles: 4 },
         0x0E: { exec: () => this.ASL(), mode: () => this.addrAbsolute(), bytes: 3, cycles: 6 },
-        0x10: { exec: () => this.BPL(), mode: () => {}, bytes: 2, cycles: 2 }, // +1/2 extra in branch
+        0x10: { exec: () => this.BPL(), mode: () => {}, bytes: 2, cycles: 2 },
         0x11: { exec: () => this.ORA(), mode: () => this.addrIndirectIndexed(), bytes: 2, cycles: 5 },
         0x15: { exec: () => this.ORA(), mode: () => this.addrZeroPageX(), bytes: 2, cycles: 4 },
         0x16: { exec: () => this.ASL(), mode: () => this.addrZeroPageX(), bytes: 2, cycles: 6 },
@@ -573,21 +570,33 @@ export class Cpu6502 {
         0xFE: { exec: () => this.INC(), mode: () => this.addrAbsoluteX(), bytes: 3, cycles: 7 },
     };
 
-    // Execution step (fixed to use opcodes table)
+    triggerNMI() {
+        console.log('NMI triggered at PC=0x' + this.PC.toString(16).padStart(4, '0'));
+        this.push((this.PC >> 8) & 0xFF);
+        this.push(this.PC & 0xFF);
+        this.push(this.SR | 0x20); // Set B=0, unused=1
+        this.setFlag(0x04, true); // Set I flag
+        this.PC = this.read16(0xFFFA); // NMI vector
+        this.cycles += 7;
+    }
+
     step(): number {
+        const startPC = this.PC;
         const opcode = this.read(this.PC++);
         const inst = this.opcodes[opcode];
         if (!inst) {
-            throw new Error(`Unhandled opcode: 0x${opcode.toString(16).padStart(2, '0')}`);
+            console.log(`Unhandled opcode: 0x${opcode.toString(16).padStart(2, '0')} at 0x${startPC.toString(16).padStart(4, '0')}`);
+        } else {
+            //console.log(`Executing: 0x${opcode.toString(16).padStart(2, '0')} at 0x${startPC.toString(16).padStart(4, '0')}`);
         }
         inst.mode();
         inst.exec();
-        const usedCycles = inst.cycles + (this.addrResult.pageCrossed ? 1 : 0); // Extras for page cross (branches handle internally)
+        const usedCycles = inst.cycles + (this.addrResult.pageCrossed ? 1 : 0);
         this.cycles += usedCycles;
         return usedCycles;
     }
 
-    // Run for a number of cycles (for NES frame timing)
+    // Run for a number of cycles
     run(cycles: number): number {
         const endCycles = this.cycles + cycles;
         while (this.cycles < endCycles) {
@@ -599,5 +608,13 @@ export class Cpu6502 {
     // Get current cycle count
     getCycles(): number {
         return this.cycles;
+    }
+
+    // Debugging
+    toString(): string {
+        return `PC:$${this.padHex(this.PC, 4)} A:$${this.padHex(this.A, 2)} ` +
+            `X:$${this.padHex(this.X, 2)} Y:$${this.padHex(this.Y, 2)} ` +
+            `SP:$${this.padHex(this.SP, 2)} SR:$${this.padHex(this.SR, 2)} ` +
+            `Cycles:${this.cycles}`;
     }
 }

@@ -4,10 +4,13 @@
   "description": "",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc"
+    "build": "node build.js",
+    "start": "npx serve dist"
   },
-  "dependencies": {},
   "devDependencies": {
+    "esbuild": "^0.25.9",
+    "fs-extra": "^11.3.1",
+    "serve": "^14.2.4",
     "typescript": "^5.5.3"
   },
   "private": true
