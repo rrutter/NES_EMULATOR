@@ -37,9 +37,12 @@ export class Ppu2C02 {
     private cycles: number = 0; // Total PPU cycles
     private isVBlank: boolean = false;
 
-    constructor(bus: MemoryBus, cpu: Cpu2A03) {
+    private mirroring: 'horizontal' | 'vertical' = 'horizontal'; // Default; set from ROM header
+
+    constructor(bus: MemoryBus, cpu: Cpu2A03, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         this.bus = bus;
         this.cpu = cpu;
+        this.mirroring = mirroring;
         this.reset();
     }
 
@@ -79,7 +82,7 @@ export class Ppu2C02 {
             this.ppustatus &= ~0x80; // Clear VBlank flag at frame start
             this.renderFrame();
             this.frame++;
-           // console.log(`PPU: Frame ${this.frame} completed, Remaining Cycles ${this.cycles}, ppumask: 0x${this.ppumask.toString(16)}`);
+            // console.log(`PPU: Frame ${this.frame} completed, Remaining Cycles ${this.cycles}, ppumask: 0x${this.ppumask.toString(16)}`);
         }
 
         // Update scanline based on total cycles
@@ -90,7 +93,7 @@ export class Ppu2C02 {
             if (this.scanline === 241 && !this.isVBlank) {
                 this.isVBlank = true;
                 this.ppustatus |= 0x80; // Set VBlank flag
-             //   console.log(`PPU: VBlank start, Frame ${this.frame}, ppustatus: 0x${this.ppustatus.toString(16)}`);
+                // console.log(`PPU: VBlank start, Frame ${this.frame}, ppustatus: 0x${this.ppustatus.toString(16)}`);
                 if (this.ppuctrl & 0x80) this.cpu.triggerNMI(); // Trigger NMI if enabled
             }
         }
@@ -104,7 +107,7 @@ export class Ppu2C02 {
                 this.ppustatus &= ~0x80; // Clear VBlank flag on read
                 this.scrollWriteToggle = false;
                 this.addrWriteToggle = false;
-               // console.log(`PPU Read: 0x2002 returned 0x${status.toString(16).padStart(2, '0')}`);
+                // console.log(`PPU Read: 0x2002 returned 0x${status.toString(16).padStart(2, '0')}`);
                 return status;
             case 0x4: // OAMDATA
                 return this.oam[this.oamaddr];
@@ -124,7 +127,7 @@ export class Ppu2C02 {
     write(address: number, value: number): void {
         address &= 0x7; // Mirror 0x2000–0x3FFF to 0x2000–0x2007
         value &= 0xFF;
-       // console.log(`PPU Write: 0x${(0x2000 + address).toString(16).padStart(4, '0')} = 0x${value.toString(16).padStart(2, '0')}`);
+        // console.log(`PPU Write: 0x${(0x2000 + address).toString(16).padStart(4, '0')} = 0x${value.toString(16).padStart(2, '0')}`);
         switch (address) {
             case 0x0: // PPUCTRL
                 this.ppuctrl = value;
@@ -172,63 +175,102 @@ export class Ppu2C02 {
 
     private readVram(address: number): number {
         address &= 0x3FFF;
-        if (address >= 0x3F00) {
+        if (address < 0x2000) {
+            // Fetch from cartridge CHR ROM (pattern tables)
+            return (this.bus as any).cartridge.read(address);
+        } else if (address >= 0x3F00) {
             return this.palette[address & 0x1F];
+        } else if (address >= 0x2000 && address < 0x3000) {
+            // Nametables with mirroring
+            return this.vram[this.getMirroredNametableAddress(address)];
         }
-        if (address >= 0x2000 && address < 0x3000) {
-            address = this.mapNametable(address);
-        }
-        return this.vram[address];
+        // Mirrors or invalid: return 0
+        return 0;
     }
 
     private writeVram(address: number, value: number): void {
         address &= 0x3FFF;
-        if (address >= 0x3F00) {
+        if (address < 0x2000) {
+            // Ignore writes to CHR ROM (read-only for NROM)
+            return;
+        } else if (address >= 0x3F00) {
             this.palette[address & 0x1F] = value;
         } else if (address >= 0x2000 && address < 0x3000) {
-            address = this.mapNametable(address);
+            this.vram[this.getMirroredNametableAddress(address)] = value;
         }
-        this.vram[address] = value;
     }
 
-    private mapNametable(address: number): number {
-        const nametable = (this.ppuctrl & 0x03) << 10;
-        return 0x2000 + ((address & 0x3FF) | nametable);
+    private getMirroredNametableAddress(address: number): number {
+        const baseAddress = address - 0x2000;
+        const tableIndex = Math.floor(baseAddress / 0x400);
+        let mirroredTable: number;
+        if (this.mirroring === 'vertical') {
+            mirroredTable = [0, 0, 1, 1][tableIndex]; // 2000/2800 -> 0, 2400/2C00 -> 1
+        } else { // horizontal
+            mirroredTable = [0, 1, 0, 1][tableIndex]; // 2000/2400 -> 0, 2800/2C00 -> 1
+        }
+        const offset = baseAddress % 0x400;
+        return 0x2000 + (mirroredTable * 0x400) + offset;
     }
 
     private renderFrame(): ImageData | null {
-        if (!(this.ppumask & 0x18)) {
+        if (!(this.ppumask & 0x18)) { // No background or sprite rendering enabled
             this.frame++;
-           // console.log(`Frame ${this.frame} completed (no rendering), ppumask: 0x${this.ppumask.toString(16)}`);
+            // console.log(`Frame ${this.frame} completed (no rendering), ppumask: 0x${this.ppumask.toString(16)}`);
             return null;
         }
 
         const imageData = new ImageData(256, 240);
         const data = imageData.data;
-        //console.log(`Rendering Frame ${this.frame}, vramAddr: 0x${this.vramAddr.toString(16).padStart(4, '0')}, palette[0]: ${JSON.stringify(this.getColor(this.palette[0]))}`);
 
-        // Use the nametable at 0x2000 and palette data
-        const baseNametableAddr = 0x2000;
-        for (let y = 0; y < 30; y++) { // 30 tiles vertically (240 / 8)
-            for (let x = 0; x < 32; x++) { // 32 tiles horizontally (256 / 8)
-                const tileIndex = this.vram[baseNametableAddr + y * 32 + x] & 0xFF;
-                // Simplified: Use the tile index as a palette index for now
-                const paletteIndex = this.palette[tileIndex % 32] || 0; // Ensure valid index
-                const color = this.getColor(paletteIndex);
+        // Base nametable from PPUCTRL (bits 0-1)
+        const baseNametable = (this.ppuctrl & 0x03) << 10;
+        const ntAddr = 0x2000 | baseNametable;
+        const attrAddr = ntAddr + 0x3C0; // Attribute table
+        const patternBase = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table select
+
+        for (let y = 0; y < 30; y++) {
+            for (let x = 0; x < 32; x++) {
+                const tileIndex = this.readVram(ntAddr + y * 32 + x);
+                const tileAddr = patternBase + tileIndex * 16;
+
+                // Get attribute byte for palette high bits
+                const attrX = Math.floor(x / 4);
+                const attrY = Math.floor(y / 4);
+                const attrByte = this.readVram(attrAddr + attrY * 8 + attrX);
+                const quadY = (y % 4 >= 2) ? 1 : 0;
+                const quadX = (x % 4 >= 2) ? 1 : 0;
+                const attrShift = (quadY * 2 + quadX) * 2;
+                const palHigh = (attrByte >> attrShift) & 0x03;
+
+                // Decode 8x8 tile
                 for (let py = 0; py < 8; py++) {
+                    const lowByte = this.readVram(tileAddr + py);
+                    const highByte = this.readVram(tileAddr + py + 8);
                     for (let px = 0; px < 8; px++) {
-                        const pixelIndex = ((y * 8 + py) * 256 + (x * 8 + px)) * 4;
-                        data[pixelIndex] = color.r;
-                        data[pixelIndex + 1] = color.g;
-                        data[pixelIndex + 2] = color.b;
-                        data[pixelIndex + 3] = 255;
+                        const bitLow = (lowByte >> (7 - px)) & 0x01;
+                        const bitHigh = (highByte >> (7 - px)) & 0x01;
+                        const palIdx = (bitHigh << 1) | bitLow;
+
+                        // Color: 0 is transparent (universal BG), else from palette
+                        const colorIdx = (palIdx === 0) ? 0 : (palHigh * 4 + palIdx);
+                        const color = this.getColor(this.palette[colorIdx & 0x1F]);
+
+                        // Set pixel
+                        const pixelX = x * 8 + px;
+                        const pixelY = y * 8 + py;
+                        const idx = (pixelY * 256 + pixelX) * 4;
+                        data[idx] = color.r;
+                        data[idx + 1] = color.g;
+                        data[idx + 2] = color.b;
+                        data[idx + 3] = 255;
                     }
                 }
             }
         }
 
         this.frame++;
-        //console.log(`Rendered frame: ${this.frame}`);
+        // console.log(`Rendered frame: ${this.frame}`);
         return imageData;
     }
 
