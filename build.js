@@ -20,8 +20,8 @@ esbuild.build({
     } else if (fs.existsSync('index.html')) {
         fs.copySync('index.html', 'dist/index.html');
     }
-    // Copy roms folder from src/roms to dist/roms
-    fs.copySync('src/roms', 'dist/roms', { recursive: true });
+    // Copy game folder from src/game to dist/game
+    fs.copySync('src/game', 'dist/game', { recursive: true });
     // Copy data folder from src/data to dist/data
     fs.copySync('src/data', 'dist/data', { recursive: true });
     console.log('Build succeeded and static files copied');

@@ -74,7 +74,7 @@ class NesEmulator {
 }
 
 async function main() {
-    const { prgRom, chrRom, mirroring } = await loadRom('roms/nestest.nes');
+    const { prgRom, chrRom, mirroring } = await loadRom('game/nestest.nes');
     const emulator = new NesEmulator(prgRom, chrRom, mirroring, 'nes-screen');
 
     // Setup controls

@@ -1,0 +1,910 @@
+{
+  "opcodes": {
+    "0x00": {
+      "instruction": "BRK",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 7
+    },
+    "0x01": {
+      "instruction": "ORA",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x05": {
+      "instruction": "ORA",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x06": {
+      "instruction": "ASL",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x08": {
+      "instruction": "PHP",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 3
+    },
+    "0x09": {
+      "instruction": "ORA",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x0A": {
+      "instruction": "ASL",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x0D": {
+      "instruction": "ORA",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x0E": {
+      "instruction": "ASL",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0x10": {
+      "instruction": "BPL",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x11": {
+      "instruction": "ORA",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x15": {
+      "instruction": "ORA",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x16": {
+      "instruction": "ASL",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x18": {
+      "instruction": "CLC",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x19": {
+      "instruction": "ORA",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x1D": {
+      "instruction": "ORA",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x1E": {
+      "instruction": "ASL",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    },
+    "0x20": {
+      "instruction": "JSR",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0x21": {
+      "instruction": "AND",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x24": {
+      "instruction": "BIT",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x25": {
+      "instruction": "AND",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x26": {
+      "instruction": "ROL",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x28": {
+      "instruction": "PLP",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 4
+    },
+    "0x29": {
+      "instruction": "AND",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x2A": {
+      "instruction": "ROL",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x2C": {
+      "instruction": "BIT",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x2D": {
+      "instruction": "AND",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x2E": {
+      "instruction": "ROL",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0x30": {
+      "instruction": "BMI",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x31": {
+      "instruction": "AND",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x35": {
+      "instruction": "AND",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x36": {
+      "instruction": "ROL",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x38": {
+      "instruction": "SEC",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x39": {
+      "instruction": "AND",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x3D": {
+      "instruction": "AND",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x3E": {
+      "instruction": "ROL",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    },
+    "0x40": {
+      "instruction": "RTI",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 6
+    },
+    "0x41": {
+      "instruction": "EOR",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x45": {
+      "instruction": "EOR",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x46": {
+      "instruction": "LSR",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x48": {
+      "instruction": "PHA",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 3
+    },
+    "0x49": {
+      "instruction": "EOR",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x4A": {
+      "instruction": "LSR",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x4C": {
+      "instruction": "JMP",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 3
+    },
+    "0x4D": {
+      "instruction": "EOR",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x4E": {
+      "instruction": "LSR",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0x50": {
+      "instruction": "BVC",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x51": {
+      "instruction": "EOR",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x55": {
+      "instruction": "EOR",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x56": {
+      "instruction": "LSR",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x58": {
+      "instruction": "CLI",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x59": {
+      "instruction": "EOR",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x5D": {
+      "instruction": "EOR",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x5E": {
+      "instruction": "LSR",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    },
+    "0x60": {
+      "instruction": "RTS",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 6
+    },
+    "0x61": {
+      "instruction": "ADC",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x65": {
+      "instruction": "ADC",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x66": {
+      "instruction": "ROR",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x68": {
+      "instruction": "PLA",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 4
+    },
+    "0x69": {
+      "instruction": "ADC",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x6A": {
+      "instruction": "ROR",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x6C": {
+      "instruction": "JMP",
+      "mode": "indirect",
+      "bytes": 3,
+      "cycles": 5
+    },
+    "0x6D": {
+      "instruction": "ADC",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x6E": {
+      "instruction": "ROR",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0x70": {
+      "instruction": "BVS",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x71": {
+      "instruction": "ADC",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0x75": {
+      "instruction": "ADC",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x76": {
+      "instruction": "ROR",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x78": {
+      "instruction": "SEI",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x79": {
+      "instruction": "ADC",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x7D": {
+      "instruction": "ADC",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x7E": {
+      "instruction": "ROR",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    },
+    "0x81": {
+      "instruction": "STA",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x84": {
+      "instruction": "STY",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x85": {
+      "instruction": "STA",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x86": {
+      "instruction": "STX",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0x88": {
+      "instruction": "DEY",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x8A": {
+      "instruction": "TXA",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x8C": {
+      "instruction": "STY",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x8D": {
+      "instruction": "STA",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x8E": {
+      "instruction": "STX",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0x90": {
+      "instruction": "BCC",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0x91": {
+      "instruction": "STA",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0x94": {
+      "instruction": "STY",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x95": {
+      "instruction": "STA",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x96": {
+      "instruction": "STX",
+      "mode": "zeroPageY",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0x98": {
+      "instruction": "TYA",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x99": {
+      "instruction": "STA",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 5
+    },
+    "0x9A": {
+      "instruction": "TXS",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0x9D": {
+      "instruction": "STA",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 5
+    },
+    "0xA0": {
+      "instruction": "LDY",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xA1": {
+      "instruction": "LDA",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0xA2": {
+      "instruction": "LDX",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xA4": {
+      "instruction": "LDY",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xA5": {
+      "instruction": "LDA",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xA6": {
+      "instruction": "LDX",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xA8": {
+      "instruction": "TAY",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xA9": {
+      "instruction": "LDA",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xAA": {
+      "instruction": "TAX",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xAC": {
+      "instruction": "LDY",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xAD": {
+      "instruction": "LDA",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xAE": {
+      "instruction": "LDX",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xB0": {
+      "instruction": "BCS",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xB1": {
+      "instruction": "LDA",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0xB4": {
+      "instruction": "LDY",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0xB5": {
+      "instruction": "LDA",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0xB6": {
+      "instruction": "LDX",
+      "mode": "zeroPageY",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0xB8": {
+      "instruction": "CLV",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xB9": {
+      "instruction": "LDA",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xBA": {
+      "instruction": "TSX",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xBC": {
+      "instruction": "LDY",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xBD": {
+      "instruction": "LDA",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xBE": {
+      "instruction": "LDX",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xC0": {
+      "instruction": "CPY",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xC1": {
+      "instruction": "CMP",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0xC4": {
+      "instruction": "CPY",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xC5": {
+      "instruction": "CMP",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xC6": {
+      "instruction": "DEC",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0xC8": {
+      "instruction": "INY",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xC9": {
+      "instruction": "CMP",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xCA": {
+      "instruction": "DEX",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xCC": {
+      "instruction": "CPY",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xCD": {
+      "instruction": "CMP",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xCE": {
+      "instruction": "DEC",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0xD0": {
+      "instruction": "BNE",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xD1": {
+      "instruction": "CMP",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0xD5": {
+      "instruction": "CMP",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0xD6": {
+      "instruction": "DEC",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0xD8": {
+      "instruction": "CLD",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xD9": {
+      "instruction": "CMP",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xDD": {
+      "instruction": "CMP",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xDE": {
+      "instruction": "DEC",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    },
+    "0xE0": {
+      "instruction": "CPX",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xE1": {
+      "instruction": "SBC",
+      "mode": "indexedIndirect",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0xE4": {
+      "instruction": "CPX",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xE5": {
+      "instruction": "SBC",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 3
+    },
+    "0xE6": {
+      "instruction": "INC",
+      "mode": "zeroPage",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0xE8": {
+      "instruction": "INX",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xE9": {
+      "instruction": "SBC",
+      "mode": "immediate",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xEA": {
+      "instruction": "NOP",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xEC": {
+      "instruction": "CPX",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xED": {
+      "instruction": "SBC",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xEE": {
+      "instruction": "INC",
+      "mode": "absolute",
+      "bytes": 3,
+      "cycles": 6
+    },
+    "0xF0": {
+      "instruction": "BEQ",
+      "mode": "implied",
+      "bytes": 2,
+      "cycles": 2
+    },
+    "0xF1": {
+      "instruction": "SBC",
+      "mode": "indirectIndexed",
+      "bytes": 2,
+      "cycles": 5
+    },
+    "0xF5": {
+      "instruction": "SBC",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 4
+    },
+    "0xF6": {
+      "instruction": "INC",
+      "mode": "zeroPageX",
+      "bytes": 2,
+      "cycles": 6
+    },
+    "0xF8": {
+      "instruction": "SED",
+      "mode": "implied",
+      "bytes": 1,
+      "cycles": 2
+    },
+    "0xF9": {
+      "instruction": "SBC",
+      "mode": "absoluteY",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xFD": {
+      "instruction": "SBC",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 4
+    },
+    "0xFE": {
+      "instruction": "INC",
+      "mode": "absoluteX",
+      "bytes": 3,
+      "cycles": 7
+    }
+  }
+}
