@@ -1,6 +1,6 @@
 import { Cpu2A03 } from './cpu-2a03';
 import palette from '../data/palette.json';
-import { MemoryBus} from "../interfaces/memory-bus";
+import { MemoryBus } from "../interfaces/memory-bus";
 
 export class Ppu2C02 {
     private bus: MemoryBus;
@@ -37,7 +37,7 @@ export class Ppu2C02 {
     private cycles: number = 0; // Total PPU cycles
     private isVBlank: boolean = false;
 
-    private mirroring: 'horizontal' | 'vertical' = 'horizontal'; // Default; set from ROM header
+    private mirroring: 'horizontal' | 'vertical' = 'horizontal'; // Default for Donkey Kong
 
     constructor(bus: MemoryBus, cpu: Cpu2A03, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         this.bus = bus;
@@ -81,14 +81,12 @@ export class Ppu2C02 {
             this.scanline = 0;
             this.isVBlank = false;
             this.ppustatus &= ~0x80; // Clear VBlank flag
-            // Latch scroll values at frame start
-            this.latchedVramAddr = this.vramAddr;
+            this.latchedVramAddr = this.tempAddr; // Latch at frame start
             this.latchedFineX = this.fineX;
             this.frame++;
-            // console.log(`PPU: Frame ${this.frame} completed, vramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}`);
+            console.log(`Frame ${this.frame}: latchedVramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}`);
         }
 
-        // Update scanline based on total cycles
         const currentScanline = Math.floor((this.cycles % totalPpuCyclesPerFrame) / 341);
         if (currentScanline !== this.scanline) {
             this.scanline = currentScanline;
@@ -127,7 +125,7 @@ export class Ppu2C02 {
     write(address: number, value: number): void {
         address &= 0x7; // Mirror 0x2000–0x3FFF to 0x2000–0x2007
         value &= 0xFF;
-        // console.log(`PPU Write 0x${(0x2000 + address).toString(16)}: value=0x${value.toString(16)}`);
+        console.log(`PPU Write 0x${(0x2000 + address).toString(16)}: value=0x${value.toString(16)}`);
         switch (address) {
             case 0x0: // PPUCTRL
                 this.ppuctrl = value;
@@ -135,7 +133,6 @@ export class Ppu2C02 {
                 break;
             case 0x1: // PPUMASK
                 this.ppumask = value;
-                // console.log(`PPUMASK: 0x${this.ppumask.toString(16)}`);
                 break;
             case 0x3: // OAMADDR
                 this.oamaddr = value;
@@ -143,7 +140,7 @@ export class Ppu2C02 {
             case 0x4: // OAMDATA
                 this.oam[this.oamaddr] = value;
                 this.oamaddr = (this.oamaddr + 1) & 0xFF; // Increment and wrap
-                // console.log(`OAMDATA: addr=0x${this.oamaddr.toString(16)}, value=0x${value.toString(16)}`);
+                console.log(`OAM Write Frame ${this.frame}: addr=0x${this.oamaddr.toString(16)}, value=0x${value.toString(16)}`);
                 break;
             case 0x5: // PPUSCROLL
                 if (!this.scrollWriteToggle) {
@@ -154,7 +151,7 @@ export class Ppu2C02 {
                     this.tempAddr = (this.tempAddr & ~0x73E0) | ((value & 0x7) << 12) | ((value >> 3) << 5);
                     this.scrollWriteToggle = false;
                 }
-                // console.log(`PPUSCROLL: fineX=${this.fineX}, tempAddr=0x${this.tempAddr.toString(16)}`);
+                console.log(`PPUSCROLL Frame ${this.frame}: fineX=${this.fineX}, tempAddr=0x${this.tempAddr.toString(16)}`);
                 break;
             case 0x6: // PPUADDR
                 if (!this.addrWriteToggle) {
@@ -165,7 +162,7 @@ export class Ppu2C02 {
                     this.vramAddr = this.tempAddr;
                     this.addrWriteToggle = false;
                 }
-                // console.log(`PPUADDR: vramAddr=0x${this.vramAddr.toString(16)}`);
+                console.log(`PPUADDR: vramAddr=0x${this.vramAddr.toString(16)}`);
                 break;
             case 0x7: // PPUDATA
                 this.writeVram(this.vramAddr, value);
@@ -183,7 +180,11 @@ export class Ppu2C02 {
         if (address < 0x2000) {
             return (this.bus as any).cartridge.read(address);
         } else if (address >= 0x3F00) {
-            return this.palette[address & 0x1F];
+            const palIndex = address & 0x1F;
+            if (palIndex >= 0x10 && (palIndex % 4 === 0)) {
+                return this.palette[palIndex - 0x10]; // Mirror palette entries
+            }
+            return this.palette[palIndex];
         } else if (address >= 0x2000 && address < 0x3000) {
             return this.vram[this.getMirroredNametableAddress(address)];
         }
@@ -195,9 +196,15 @@ export class Ppu2C02 {
         if (address < 0x2000) {
             return; // Ignore CHR ROM writes
         } else if (address >= 0x3F00) {
-            this.palette[address & 0x1F] = value;
+            const palIndex = address & 0x1F;
+            if (palIndex >= 0x10 && (palIndex % 4 === 0)) {
+                this.palette[palIndex - 0x10] = value; // Mirror palette entries
+            }
+            this.palette[palIndex] = value;
+            console.log(`Palette write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
         } else if (address >= 0x2000 && address < 0x3000) {
             this.vram[this.getMirroredNametableAddress(address)] = value;
+            console.log(`VRAM write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
         }
     }
 
@@ -216,7 +223,6 @@ export class Ppu2C02 {
 
     renderFrame(): ImageData | null {
         if (!(this.ppumask & 0x18)) { // Neither background nor sprite rendering enabled
-            // console.log(`No rendering: ppumask=0x${this.ppumask.toString(16)}`);
             return null;
         }
 
@@ -228,10 +234,10 @@ export class Ppu2C02 {
 
         // Background rendering
         if (this.ppumask & 0x08) {
+            const coarseX = (this.latchedVramAddr & 0x1F); // Bits 0-4
             const fineX = this.latchedFineX;
             const baseNt = (this.latchedVramAddr >> 10) & 0x3; // Bits 10-11
-            const ntOffset = baseNt << 10;
-            const ntAddr = 0x2000 | ntOffset;
+            const ntAddr = 0x2000 | (baseNt << 10);
             const attrAddr = ntAddr + 0x3C0;
 
             for (let screenY = 0; screenY < 240; screenY++) {
@@ -239,24 +245,36 @@ export class Ppu2C02 {
                 const py = screenY % 8;
 
                 for (let screenX = 0; screenX < 256; screenX++) {
-                    const totalPixelX = (screenX + fineX) % 256; // Horizontal scroll
+                    const totalPixelX = screenX + coarseX * 8 + fineX;
                     const tileX = Math.floor(totalPixelX / 8) % 32;
                     const px = totalPixelX % 8;
+                    const ntSelect = totalPixelX >= 256 ? (baseNt ^ 0x1) : baseNt; // Toggle nametable
 
                     // Fetch tile and attribute
-                    const tileIndex = this.readVram(ntAddr + tileY * 32 + tileX);
-                    const tileAddr = patternBase + tileIndex * 16;
+                    const tileAddr = (0x2000 | (ntSelect << 10)) + tileY * 32 + tileX;
+                    const tileIndex = this.readVram(tileAddr);
+                    if (tileIndex === 0x00 && tileAddr >= 0x2280 && tileAddr <= 0x23BF && this.palette[0] === 0x0F) {
+                        const color = this.getColor(this.palette[0]);
+                        const idx = (screenY * 256 + screenX) * 4;
+                        data[idx] = color.r;
+                        data[idx + 1] = color.g;
+                        data[idx + 2] = color.b;
+                        data[idx + 3] = 255;
+                        continue;
+                    }
+
+                    const tileAddrPattern = patternBase + tileIndex * 16;
                     const attrX = Math.floor(tileX / 4);
                     const attrY = Math.floor(tileY / 4);
-                    const attrByte = this.readVram(attrAddr + attrY * 8 + attrX);
+                    const attrByte = this.readVram((0x2000 | (ntSelect << 10)) + 0x3C0 + attrY * 8 + attrX);
                     const quadX = (tileX % 4 >= 2) ? 1 : 0;
                     const quadY = (tileY % 4 >= 2) ? 1 : 0;
                     const attrShift = (quadY * 2 + quadX) * 2;
                     const palHigh = (attrByte >> attrShift) & 0x03;
 
                     // Decode pixel
-                    const lowByte = this.readVram(tileAddr + py);
-                    const highByte = this.readVram(tileAddr + py + 8);
+                    const lowByte = this.readVram(tileAddrPattern + py);
+                    const highByte = this.readVram(tileAddrPattern + py + 8);
                     const bitLow = (lowByte >> (7 - px)) & 0x01;
                     const bitHigh = (highByte >> (7 - px)) & 0x01;
                     const palIdx = (bitHigh << 1) | bitLow;
@@ -269,13 +287,16 @@ export class Ppu2C02 {
                     data[idx + 1] = color.g;
                     data[idx + 2] = color.b;
                     data[idx + 3] = 255;
+
+                    if ((screenY < 32 || screenY >= 160) && screenX === 0) {
+                        console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${fineX}`);
+                    }
                 }
             }
         }
 
         // Sprite rendering
         if (this.ppumask & 0x10) {
-            // console.log(`Sprite rendering enabled, ppumask=0x${this.ppumask.toString(16)}`);
             for (let i = 252; i >= 0; i -= 4) { // Reverse order (sprite 0 on top)
                 const spriteY = this.oam[i] + 1; // Standard NES Y offset
                 const tileIndex = this.oam[i + 1];
@@ -285,12 +306,6 @@ export class Ppu2C02 {
                 const flipH = (attributes & 0x40) !== 0;
                 const flipV = (attributes & 0x80) !== 0;
 
-                // Log sprite data for first few sprites
-                if (i >= 240) {
-                    // console.log(`Sprite ${63 - i / 4}: Y=${spriteY}, Tile=${tileIndex}, Attr=0x${attributes.toString(16)}, X=${spriteX}`);
-                }
-
-                // Relaxed bounds check
                 if (spriteY > 239 || spriteY <= -spriteHeight || spriteX >= 256 || spriteX <= -8) {
                     continue;
                 }
@@ -321,12 +336,15 @@ export class Ppu2C02 {
                         data[idx + 1] = color.g;
                         data[idx + 2] = color.b;
                         data[idx + 3] = 255;
+
+                        if (spriteY >= 160) {
+                            console.log(`Sprite ${i / 4}, Y=${spriteY}, py=${py}, screenY=${screenY}, tileIndex=0x${tileIndex.toString(16)}, attr=0x${attributes.toString(16)}, X=${spriteX}`);
+                        }
                     }
                 }
             }
         }
 
-        // console.log(`Rendered frame ${this.frame}, vramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}, ppumask=0x${this.ppumask.toString(16)}`);
         return imageData;
     }
 
