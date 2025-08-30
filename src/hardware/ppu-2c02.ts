@@ -235,20 +235,24 @@ export class Ppu2C02 {
         // Background rendering
         if (this.ppumask & 0x08) {
             const coarseX = (this.latchedVramAddr & 0x1F); // Bits 0-4
-            const fineX = this.latchedFineX;
+            const coarseY = (this.latchedVramAddr >> 5) & 0x1F; // Bits 5-9
+            const fineY = (this.latchedVramAddr >> 12) & 0x7; // Bits 12-14
             const baseNt = (this.latchedVramAddr >> 10) & 0x3; // Bits 10-11
             const ntAddr = 0x2000 | (baseNt << 10);
             const attrAddr = ntAddr + 0x3C0;
 
             for (let screenY = 0; screenY < 240; screenY++) {
-                const tileY = Math.floor(screenY / 8); // No vertical scroll
-                const py = screenY % 8;
+                const totalPixelY = screenY + coarseY * 8 + fineY;
+                const tileY = Math.floor(totalPixelY / 8) % 30;
+                const py = totalPixelY % 8;
+                const ntSelectY = (Math.floor(totalPixelY / 240) % 2) ? (baseNt ^ 0x2) : baseNt; // Toggle nametable vertically
 
                 for (let screenX = 0; screenX < 256; screenX++) {
-                    const totalPixelX = screenX + coarseX * 8 + fineX;
+                    const totalPixelX = screenX + coarseX * 8 + this.latchedFineX;
                     const tileX = Math.floor(totalPixelX / 8) % 32;
                     const px = totalPixelX % 8;
-                    const ntSelect = totalPixelX >= 256 ? (baseNt ^ 0x1) : baseNt; // Toggle nametable
+                    const ntSelectX = (Math.floor(totalPixelX / 256) % 2) ? (baseNt ^ 0x1) : baseNt; // Toggle nametable horizontally
+                    const ntSelect = this.mirroring === 'vertical' ? ntSelectY : ntSelectX;
 
                     // Fetch tile and attribute
                     const tileAddr = (0x2000 | (ntSelect << 10)) + tileY * 32 + tileX;
@@ -289,7 +293,7 @@ export class Ppu2C02 {
                     data[idx + 3] = 255;
 
                     if ((screenY < 32 || screenY >= 160) && screenX === 0) {
-                        console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${fineX}`);
+                        console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${this.latchedFineX}, coarseY=${coarseY}, fineY=${fineY}`);
                     }
                 }
             }
