@@ -1,8 +1,4 @@
-interface MemoryBus {
-    read(address: number): number;
-    write(address: number, value: number): void;
-}
-
+import { MemoryBus } from "../interfaces/memory-bus";
 import opcodesData from '../data/opcodes.json';
 
 export class Cpu2A03 {

@@ -2,11 +2,7 @@ import { Cpu2A03 } from './hardware/cpu-2a03';
 import { Ppu2C02 } from './hardware/ppu-2c02';
 import { Apu2A03 } from './hardware/apu-2a03';
 import { NromCartridge } from './game/cartridge';
-
-export interface MemoryBus {
-    read(address: number): number;
-    write(address: number, value: number): void;
-}
+import { MemoryBus } from "./interfaces/memory-bus";
 
 export class Nes implements MemoryBus {
     private ram: Uint8Array = new Uint8Array(0x0800); // 2KB RAM

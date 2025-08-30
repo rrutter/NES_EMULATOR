@@ -1,10 +1,6 @@
 import { Cpu2A03 } from './cpu-2a03';
 import palette from '../data/palette.json';
-
-interface MemoryBus {
-    read(address: number): number;
-    write(address: number, value: number): void;
-}
+import { MemoryBus} from "../interfaces/memory-bus";
 
 export class Ppu2C02 {
     private bus: MemoryBus;
