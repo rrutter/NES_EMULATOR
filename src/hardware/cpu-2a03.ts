@@ -1,5 +1,6 @@
 import { MemoryBus } from "../interfaces/memory-bus";
-import {Opcode, AddressingMode, Flag, Register} from "../interfaces/op-code"
+import { AddressingMode, Opcode, Flag, Register } from "../interfaces/op-code";
+import { getInstructionExecutor } from "../util/cpu-instructions";
 import opcodesData from '../data/opcodes.json';
 
 export class Cpu2A03 {
@@ -25,7 +26,7 @@ export class Cpu2A03 {
             const opcode = parseInt(opcodeStr, 16);
             const { instruction, mode, bytes, cycles } = data;
 
-            const execFn = this.getInstructionExecutor(instruction);
+            const execFn = getInstructionExecutor(this, instruction);
             const modeFn = this.getAddressingMode(mode);
 
             this.opcodes[opcode] = {
@@ -39,91 +40,6 @@ export class Cpu2A03 {
                 bytes,
                 cycles,
             };
-        }
-    }
-
-    // Helper to get instruction executor
-    private getInstructionExecutor(instruction: string): () => void {
-        switch (instruction) {
-            case 'ADC': return () => this.addWithCarry();
-            case 'SBC': return () => this.subtractWithCarry();
-            case 'AND': return () => this.logicalAnd();
-            case 'ASL': return () => this.arithmeticShiftLeft();
-            case 'BIT': return () => this.bitTest();
-            case 'CMP': return () => this.compare(Register.A);
-            case 'CPX': return () => this.compare(Register.X);
-            case 'CPY': return () => this.compare(Register.Y);
-            case 'DEC': return () => this.decrementMemory();
-            case 'EOR': return () => this.exclusiveOr();
-            case 'INC': return () => this.incrementMemory();
-            case 'LSR': return () => this.logicalShiftRight();
-            case 'ORA': return () => this.logicalOr();
-            case 'ROL': return () => this.rotateLeft();
-            case 'ROR': return () => this.rotateRight();
-            case 'LDA': return () => this.load(Register.A);
-            case 'LDX': return () => this.load(Register.X);
-            case 'LDY': return () => this.load(Register.Y);
-            case 'STA': return () => this.store(Register.A);
-            case 'STX': return () => this.store(Register.X);
-            case 'STY': return () => this.store(Register.Y);
-            case 'TAX': return () => this.transfer(Register.A, Register.X);
-            case 'TAY': return () => this.transfer(Register.A, Register.Y);
-            case 'TSX': return () => this.transfer(Register.SP, Register.X);
-            case 'TXA': return () => this.transfer(Register.X, Register.A);
-            case 'TXS': return () => this.transfer(Register.X, Register.SP, false);
-            case 'TYA': return () => this.transfer(Register.Y, Register.A);
-            case 'DEX': return () => this.decrement(Register.X);
-            case 'DEY': return () => this.decrement(Register.Y);
-            case 'INX': return () => this.increment(Register.X);
-            case 'INY': return () => this.increment(Register.Y);
-            case 'CLC': return () => this.setFlag(Flag.Carry, false);
-            case 'CLD': return () => this.setFlag(Flag.Decimal, false);
-            case 'CLI': return () => this.setFlag(Flag.InterruptDisable, false);
-            case 'CLV': return () => this.setFlag(Flag.Overflow, false);
-            case 'SEC': return () => this.setFlag(Flag.Carry, true);
-            case 'SED': return () => this.setFlag(Flag.Decimal, true);
-            case 'SEI': return () => this.setFlag(Flag.InterruptDisable, true);
-            case 'JMP': return () => this.jump();
-            case 'JSR': return () => this.jumpSubroutine();
-            case 'RTS': return () => this.returnSubroutine();
-            case 'RTI': return () => this.returnInterrupt();
-            case 'BRK': return () => this.break();
-            case 'NOP': return () => this.noOperation();
-            case 'BCC': return () => this.branch(Flag.Carry, false);
-            case 'BCS': return () => this.branch(Flag.Carry, true);
-            case 'BEQ': return () => this.branch(Flag.Zero, true);
-            case 'BMI': return () => this.branch(Flag.Negative, true);
-            case 'BNE': return () => this.branch(Flag.Zero, false);
-            case 'BPL': return () => this.branch(Flag.Negative, false);
-            case 'BVC': return () => this.branch(Flag.Overflow, false);
-            case 'BVS': return () => this.branch(Flag.Overflow, true);
-            case 'PHA': return () => this.pushRegister(Register.A);
-            case 'PLA': return () => this.pullRegister(Register.A);
-            case 'PHP': return () => this.pushStatus();
-            case 'PLP': return () => this.pullStatus();
-            // Unofficial opcodes
-            case 'LAX': return () => this.loadAandX();
-            case 'SAX': return () => this.storeAandX();
-            case 'DCP': return () => this.decrementAndCompare();
-            case 'ISC': return () => this.incrementAndSubtract();
-            case 'SLO': return () => this.shiftLeftOr();
-            case 'RLA': return () => this.rotateLeftAnd();
-            case 'RRA': return () => this.rotateRightAdd();
-            case 'ARR': return () => this.andRotateRight();
-            case 'AXS': return () => this.compareXandA();
-            case 'AHX': return () => this.storeAandXHigh();
-            case 'SHY': return () => this.storeYHigh();
-            case 'SHX': return () => this.storeXHigh();
-            case 'TAS': return () => this.transferAandXtoS();
-            case 'LAS': return () => this.loadAandXandS();
-            case 'ANC': return () => this.andWithCarry();
-            case 'ALR': return () => this.andShiftRight();
-            case 'XAA': return () => this.transferXandAnd();
-            case 'SXA': return () => this.storeXandAHigh();
-            case 'SYA': return () => this.storeYandAHigh();
-            default:
-                console.error(`Invalid instruction: ${instruction}`);
-                return () => {};
         }
     }
 
@@ -213,26 +129,26 @@ export class Cpu2A03 {
         this.cycles = 7;
     }
 
-    read(address: number): number {
+    private read(address: number): number {
         return this.bus.read(address & 0xFFFF);
     }
 
-    write(address: number, value: number) {
+    private write(address: number, value: number) {
         this.bus.write(address & 0xFFFF, value & 0xFF);
     }
 
-    read16(address: number): number {
+    private read16(address: number): number {
         const lo = this.read(address);
         const hi = this.read((address + 1) & 0xFFFF);
         return (hi << 8) | lo;
     }
 
-    push(value: number) {
+    private push(value: number) {
         this.write(0x0100 + this.SP, value);
         this.SP = (this.SP - 1) & 0xFF;
     }
 
-    pull(): number {
+    private pull(): number {
         this.SP = (this.SP + 1) & 0xFF;
         return this.read(0x0100 + this.SP);
     }
@@ -242,7 +158,7 @@ export class Cpu2A03 {
         this.SR = (this.SR & ~0x82) | (value === 0 ? Flag.Zero : 0) | (value & Flag.Negative);
     }
 
-    private setFlag(flag: Flag, value: boolean) {
+    public setFlag(flag: Flag, value: boolean) {
         this.SR = value ? (this.SR | flag) : (this.SR & ~flag);
     }
 
@@ -251,55 +167,55 @@ export class Cpu2A03 {
     }
 
     // Instruction utilities
-    private load(register: Register) {
+    public load(register: Register) {
         const value = this.read(this.addrResult.address);
         this[register] = value;
         this.updateZN(value);
     }
 
-    private store(register: Register) {
+    public store(register: Register) {
         this.write(this.addrResult.address, this[register]);
     }
 
-    private compare(register: Register) {
+    public compare(register: Register) {
         const value = this.read(this.addrResult.address);
         const result = this[register] - value;
         this.setFlag(Flag.Carry, this[register] >= (value & 0xFF));
         this.updateZN(result & 0xFF);
     }
 
-    private transfer(source: Register, dest: Register, updateFlags: boolean = true) {
+    public transfer(source: Register, dest: Register, updateFlags: boolean = true) {
         this[dest] = this[source];
         if (updateFlags && dest !== Register.SP) {
             this.updateZN(this[dest]);
         }
     }
 
-    private increment(register: Register) {
+    public increment(register: Register) {
         this[register] = (this[register] + 1) & 0xFF;
         this.updateZN(this[register]);
     }
 
-    private decrement(register: Register) {
+    public decrement(register: Register) {
         this[register] = (this[register] - 1) & 0xFF;
         this.updateZN(this[register]);
     }
 
-    private incrementMemory() {
+    public incrementMemory() {
         const addr = this.addrResult.address;
         const value = (this.read(addr) + 1) & 0xFF;
         this.write(addr, value);
         this.updateZN(value);
     }
 
-    private decrementMemory() {
+    public decrementMemory() {
         const addr = this.addrResult.address;
         const value = (this.read(addr) - 1) & 0xFF;
         this.write(addr, value);
         this.updateZN(value);
     }
 
-    private addWithCarry() {
+    public addWithCarry() {
         if (this.getFlag(Flag.Decimal)) console.warn("Decimal mode set but ignored (NES)");
         const value = this.read(this.addrResult.address);
         const carry = this.getFlag(Flag.Carry) ? 1 : 0;
@@ -312,7 +228,7 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private subtractWithCarry() {
+    public subtractWithCarry() {
         if (this.getFlag(Flag.Decimal)) console.warn("Decimal mode set but ignored (NES)");
         const value = this.read(this.addrResult.address);
         const oldA = this.A;
@@ -326,22 +242,22 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private logicalAnd() {
+    public logicalAnd() {
         this.A &= this.read(this.addrResult.address);
         this.updateZN(this.A);
     }
 
-    private logicalOr() {
+    public logicalOr() {
         this.A |= this.read(this.addrResult.address);
         this.updateZN(this.A);
     }
 
-    private exclusiveOr() {
+    public exclusiveOr() {
         this.A ^= this.read(this.addrResult.address);
         this.updateZN(this.A);
     }
 
-    private arithmeticShiftLeft() {
+    public arithmeticShiftLeft() {
         const addr = this.addrResult.address;
         let value = addr === -1 ? this.A : this.read(addr);
         this.setFlag(Flag.Carry, (value & 0x80) !== 0);
@@ -351,7 +267,7 @@ export class Cpu2A03 {
         else this.write(addr, value);
     }
 
-    private logicalShiftRight() {
+    public logicalShiftRight() {
         const addr = this.addrResult.address;
         let value = addr === -1 ? this.A : this.read(addr);
         this.setFlag(Flag.Carry, (value & 0x01) !== 0);
@@ -361,7 +277,7 @@ export class Cpu2A03 {
         else this.write(addr, value);
     }
 
-    private rotateLeft() {
+    public rotateLeft() {
         const addr = this.addrResult.address;
         let value = addr === -1 ? this.A : this.read(addr);
         const carry = this.getFlag(Flag.Carry) ? 1 : 0;
@@ -372,7 +288,7 @@ export class Cpu2A03 {
         else this.write(addr, value);
     }
 
-    private rotateRight() {
+    public rotateRight() {
         const addr = this.addrResult.address;
         let value = addr === -1 ? this.A : this.read(addr);
         const carry = this.getFlag(Flag.Carry) ? 0x80 : 0;
@@ -383,38 +299,38 @@ export class Cpu2A03 {
         else this.write(addr, value);
     }
 
-    private bitTest() {
+    public bitTest() {
         const value = this.read(this.addrResult.address);
         this.setFlag(Flag.Zero, (this.A & value) === 0);
         this.setFlag(Flag.Negative, (value & 0x80) !== 0);
         this.setFlag(Flag.Overflow, (value & 0x40) !== 0);
     }
 
-    private jump() {
+    public jump() {
         this.PC = this.addrResult.address;
     }
 
-    private jumpSubroutine() {
+    public jumpSubroutine() {
         const ret = this.PC - 1;
         this.push((ret >> 8) & 0xFF);
         this.push(ret & 0xFF);
         this.PC = this.addrResult.address;
     }
 
-    private returnSubroutine() {
+    public returnSubroutine() {
         const lo = this.pull();
         const hi = this.pull();
         this.PC = ((hi << 8) | lo) + 1;
     }
 
-    private returnInterrupt() {
+    public returnInterrupt() {
         this.SR = this.pull() & 0xEF | Flag.Unused;
         const lo = this.pull();
         const hi = this.pull();
         this.PC = (hi << 8) | lo;
     }
 
-    private break() {
+    public break() {
         this.PC++;
         this.push((this.PC >> 8) & 0xFF);
         this.push(this.PC & 0xFF);
@@ -423,11 +339,11 @@ export class Cpu2A03 {
         this.PC = this.read16(0xFFFE);
     }
 
-    private noOperation() {
+    public noOperation() {
         // No operation
     }
 
-    private branch(flag: Flag, expected: boolean) {
+    public branch(flag: Flag, expected: boolean) {
         const offset = this.read(this.PC++);
         if (this.getFlag(flag) === expected) {
             const oldPC = this.PC;
@@ -436,37 +352,37 @@ export class Cpu2A03 {
         }
     }
 
-    private pushRegister(register: Register) {
+    public pushRegister(register: Register) {
         this.push(this[register]);
     }
 
-    private pullRegister(register: Register) {
+    public pullRegister(register: Register) {
         this[register] = this.pull();
         this.updateZN(this[register]);
     }
 
-    private pushStatus() {
+    public pushStatus() {
         this.push(this.SR | Flag.Break | Flag.Unused);
     }
 
-    private pullStatus() {
+    public pullStatus() {
         this.SR = this.pull() & 0xEF | Flag.Unused;
     }
 
     // Unofficial instruction implementations
-    private loadAandX() {
+    public loadAandX() {
         const value = this.read(this.addrResult.address);
         this.A = value;
         this.X = value;
         this.updateZN(value);
     }
 
-    private storeAandX() {
+    public storeAandX() {
         const value = this.A & this.X;
         this.write(this.addrResult.address, value);
     }
 
-    private decrementAndCompare() {
+    public decrementAndCompare() {
         const addr = this.addrResult.address;
         const value = (this.read(addr) - 1) & 0xFF;
         this.write(addr, value);
@@ -476,7 +392,7 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private incrementAndSubtract() {
+    public incrementAndSubtract() {
         const addr = this.addrResult.address;
         const value = (this.read(addr) + 1) & 0xFF;
         this.write(addr, value);
@@ -491,7 +407,7 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private shiftLeftOr() {
+    public shiftLeftOr() {
         const addr = this.addrResult.address;
         let value = this.read(addr);
         this.setFlag(Flag.Carry, (value & 0x80) !== 0);
@@ -502,7 +418,7 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private rotateLeftAnd() {
+    public rotateLeftAnd() {
         const addr = this.addrResult.address;
         let value = this.read(addr);
         const carry = this.getFlag(Flag.Carry) ? 1 : 0;
@@ -514,7 +430,7 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private rotateRightAdd() {
+    public rotateRightAdd() {
         const addr = this.addrResult.address;
         let value = this.read(addr);
         const carry = this.getFlag(Flag.Carry) ? 0x80 : 0;
@@ -532,14 +448,14 @@ export class Cpu2A03 {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    private andRotateRight() {
+    public andRotateRight() {
         this.A &= this.read(this.addrResult.address);
         this.setFlag(Flag.Carry, (this.A & 0x01) !== 0);
         this.A = (this.A >> 1) | (this.getFlag(Flag.Carry) ? 0x80 : 0);
         this.updateZN(this.A);
     }
 
-    private compareXandA() {
+    public compareXandA() {
         const value = this.read(this.addrResult.address);
         const temp = (this.A & this.X) - value;
         this.setFlag(Flag.Carry, (this.A & this.X) >= value);
@@ -548,28 +464,28 @@ export class Cpu2A03 {
         this.X = temp & 0xFF;
     }
 
-    private storeAandXHigh() {
+    public storeAandXHigh() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.A & this.X & (high + 1);
         this.write(addr, value);
     }
 
-    private storeYHigh() {
+    public storeYHigh() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.Y & (high + 1);
         this.write(addr, value);
     }
 
-    private storeXHigh() {
+    public storeXHigh() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.X & (high + 1);
         this.write(addr, value);
     }
 
-    private transferAandXtoS() {
+    public transferAandXtoS() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.A & this.X & (high + 1);
@@ -577,7 +493,7 @@ export class Cpu2A03 {
         this.SP = this.A & this.X;
     }
 
-    private loadAandXandS() {
+    public loadAandXandS() {
         const value = this.read(this.addrResult.address) & this.SP;
         this.A = value;
         this.X = value;
@@ -585,39 +501,39 @@ export class Cpu2A03 {
         this.updateZN(value);
     }
 
-    private andWithCarry() {
+    public andWithCarry() {
         this.A &= this.read(this.addrResult.address);
         this.setFlag(Flag.Carry, (this.A & 0x80) !== 0);
         this.updateZN(this.A);
     }
 
-    private andShiftRight() {
+    public andShiftRight() {
         this.A &= this.read(this.addrResult.address);
         this.setFlag(Flag.Carry, (this.A & 0x01) !== 0);
         this.A = this.A >> 1;
         this.updateZN(this.A);
     }
 
-    private transferXandAnd() {
+    public transferXandAnd() {
         this.A = this.X & this.read(this.addrResult.address);
         this.updateZN(this.A);
     }
 
-    private storeXandAHigh() {
+    public storeXandAHigh() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.X & this.A & (high + 1);
         this.write(addr, value);
     }
 
-    private storeYandAHigh() {
+    public storeYandAHigh() {
         const addr = this.addrResult.address;
         const high = (addr >> 8) & 0xFF;
         const value = this.Y & this.A & (high + 1);
         this.write(addr, value);
     }
 
-    triggerIRQ() {
+    public triggerIRQ() {
         if (!this.getFlag(Flag.InterruptDisable)) {
             this.push((this.PC >> 8) & 0xFF);
             this.push(this.PC & 0xFF);
@@ -628,7 +544,7 @@ export class Cpu2A03 {
         }
     }
 
-    triggerNMI() {
+    public triggerNMI() {
         this.push((this.PC >> 8) & 0xFF);
         this.push(this.PC & 0xFF);
         this.push(this.SR | Flag.Unused);

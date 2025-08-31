@@ -1,4 +1,5 @@
-import { Nes, MemoryBus } from './nes';
+import { Nes } from './nes';
+import { MemoryBus } from "./interfaces/memory-bus";
 import { NromCartridge } from './game/cartridge';
 
 export class Emulator {
