@@ -44,7 +44,7 @@ export class Ppu2C02 {
     constructor(bus: MemoryBus, cpu: Cpu, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         this.bus = bus;
         this.cpu = cpu;
-        this.logger = new Logger('PPU', 0); // Create internal Logger with PPU prefix
+        this.logger = new Logger('PPU', 1); // Create internal Logger with PPU prefix
         this.mirroring = mirroring;
         this.reset();
     }

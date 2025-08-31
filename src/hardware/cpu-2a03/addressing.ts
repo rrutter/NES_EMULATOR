@@ -3,8 +3,8 @@ import { Cpu } from "./cpu";
 import { Logger } from "../../util/logger";
 import { padHex } from "../../util/helpers";
 
-export function getAddressingMode(cpu: Cpu, mode: AddressingMode, logLevel: number = 0): () => void {
-    const logger = new Logger('ADDR', logLevel);
+export function getAddressingMode(cpu: Cpu, mode: AddressingMode): () => void {
+    const logger = new Logger('ADDR', 0);
     const addressingMap: { [key in AddressingMode]: () => void } = {
         [AddressingMode.Immediate]: () => {
             const addr = cpu.PC++;
