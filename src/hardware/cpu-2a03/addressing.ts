@@ -1,7 +1,7 @@
 import { AddressingMode } from "../../interfaces/op-code";
-import { Cpu2A03 } from "./cpu-2a03";
+import { Cpu } from "./cpu";
 
-export function getAddressingMode(cpu: Cpu2A03, mode: AddressingMode): () => void {
+export function getAddressingMode(cpu: Cpu, mode: AddressingMode): () => void {
     const addressingMap: { [key in AddressingMode]: () => void } = {
         [AddressingMode.Immediate]: () => {
             cpu.addrResult = { address: cpu.PC++, pageCrossed: false };

@@ -1,4 +1,4 @@
-import { Cpu2A03 } from './hardware/cpu-2a03/cpu-2a03';
+import { Cpu } from './hardware/cpu-2a03/cpu';
 import { Ppu2C02 } from './hardware/ppu-2c02';
 import { Apu2A03 } from './hardware/apu-2a03';
 import { NromCartridge } from './game/cartridge';
@@ -6,14 +6,14 @@ import { MemoryBus } from "./interfaces/memory-bus";
 
 export class Nes implements MemoryBus {
     private ram: Uint8Array = new Uint8Array(0x0800); // 2KB RAM
-    private cpu: Cpu2A03;
+    private cpu: Cpu;
     private ppu: Ppu2C02;
     private apu: Apu2A03;
     private cartridge: NromCartridge;
 
     constructor(cartridge: NromCartridge, mirroring: 'horizontal' | 'vertical') {
         this.cartridge = cartridge;
-        this.cpu = new Cpu2A03(this);
+        this.cpu = new Cpu(this);
         this.ppu = new Ppu2C02(this, this.cpu, mirroring);
         this.apu = new Apu2A03(this);
     }
@@ -53,7 +53,7 @@ export class Nes implements MemoryBus {
         }
     }
 
-    getCpu(): Cpu2A03 {
+    getCpu(): Cpu {
         return this.cpu;
     }
 

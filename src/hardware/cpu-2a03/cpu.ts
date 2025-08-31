@@ -5,7 +5,7 @@ import { getAddressingMode } from "./addressing";
 import { padHex, MemoryAccess } from "../../util/helpers";
 import opcodesData from '../../data/opcodes.json';
 
-export class Cpu2A03 {
+export class Cpu {
     A: number = 0; // Accumulator
     X: number = 0; // X register
     Y: number = 0; // Y register

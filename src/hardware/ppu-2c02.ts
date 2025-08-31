@@ -1,11 +1,11 @@
-import { Cpu2A03 } from './cpu-2a03/cpu-2a03';
+import { Cpu } from './cpu-2a03/cpu';
 import palette from '../data/palette.json';
 import { MemoryBus } from "../interfaces/memory-bus";
 import { Logger } from "../util/logger";
 
 export class Ppu2C02 {
     private bus: MemoryBus;
-    private cpu: Cpu2A03;
+    private cpu: Cpu;
     private logger: Logger;
 
     // PPU Registers
@@ -41,7 +41,7 @@ export class Ppu2C02 {
 
     private mirroring: 'horizontal' | 'vertical' = 'horizontal'; // Default for Donkey Kong
 
-    constructor(bus: MemoryBus, cpu: Cpu2A03, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
+    constructor(bus: MemoryBus, cpu: Cpu, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         this.bus = bus;
         this.cpu = cpu;
         this.logger = new Logger('PPU', 0); // Create internal Logger with PPU prefix
