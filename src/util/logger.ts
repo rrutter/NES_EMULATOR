@@ -15,6 +15,11 @@ export class Logger {
         this.logLevel = Math.max(0, Math.min(3, level)); // Clamp between 0 and 3
     }
 
+    getLogLevel(): number {
+        return this.logLevel;
+    }
+
+
     /**
      * Logs a message if the specified level is at or below the current log level.
      * @param level The log level for this message
