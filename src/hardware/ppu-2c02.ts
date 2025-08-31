@@ -1,10 +1,12 @@
 import { Cpu2A03 } from './cpu-2a03';
 import palette from '../data/palette.json';
 import { MemoryBus } from "../interfaces/memory-bus";
+import { Logger } from "../util/Logger";
 
 export class Ppu2C02 {
     private bus: MemoryBus;
     private cpu: Cpu2A03;
+    private logger: Logger;
 
     // PPU Registers
     private ppuctrl: number = 0; // 0x2000
@@ -42,6 +44,7 @@ export class Ppu2C02 {
     constructor(bus: MemoryBus, cpu: Cpu2A03, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
         this.bus = bus;
         this.cpu = cpu;
+        this.logger = new Logger('PPU', 0); // Create internal Logger with PPU prefix
         this.mirroring = mirroring;
         this.reset();
     }
@@ -84,16 +87,21 @@ export class Ppu2C02 {
             this.latchedVramAddr = this.tempAddr; // Latch at frame start
             this.latchedFineX = this.fineX;
             this.frame++;
-            console.log(`Frame ${this.frame}: latchedVramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}`);
+            this.logger.log(1, `Frame ${this.frame}: latchedVramAddr=0x${this.latchedVramAddr.toString(16)}, fineX=${this.latchedFineX}`);
         }
 
         const currentScanline = Math.floor((this.cycles % totalPpuCyclesPerFrame) / 341);
         if (currentScanline !== this.scanline) {
             this.scanline = currentScanline;
+            this.logger.log(2, `Scanline changed to ${this.scanline}`);
             if (this.scanline === 241 && !this.isVBlank) {
                 this.isVBlank = true;
                 this.ppustatus |= 0x80; // Set VBlank flag
-                if (this.ppuctrl & 0x80) this.cpu.triggerNMI(); // Trigger NMI if enabled
+                this.logger.log(1, `VBlank started at frame ${this.frame}, scanline ${this.scanline}`);
+                if (this.ppuctrl & 0x80) {
+                    this.cpu.triggerNMI();
+                    this.logger.log(1, `NMI triggered at frame ${this.frame}`);
+                }
             }
         }
     }
@@ -125,7 +133,7 @@ export class Ppu2C02 {
     write(address: number, value: number): void {
         address &= 0x7; // Mirror 0x2000–0x3FFF to 0x2000–0x2007
         value &= 0xFF;
-        console.log(`PPU Write 0x${(0x2000 + address).toString(16)}: value=0x${value.toString(16)}`);
+        this.logger.log(3, `PPU Write 0x${(0x2000 + address).toString(16)}: value=0x${value.toString(16)}`);
         switch (address) {
             case 0x0: // PPUCTRL
                 this.ppuctrl = value;
@@ -140,7 +148,7 @@ export class Ppu2C02 {
             case 0x4: // OAMDATA
                 this.oam[this.oamaddr] = value;
                 this.oamaddr = (this.oamaddr + 1) & 0xFF; // Increment and wrap
-                console.log(`OAM Write Frame ${this.frame}: addr=0x${this.oamaddr.toString(16)}, value=0x${value.toString(16)}`);
+                this.logger.log(3, `OAM Write Frame ${this.frame}: addr=0x${this.oamaddr.toString(16)}, value=0x${value.toString(16)}`);
                 break;
             case 0x5: // PPUSCROLL
                 if (!this.scrollWriteToggle) {
@@ -151,7 +159,7 @@ export class Ppu2C02 {
                     this.tempAddr = (this.tempAddr & ~0x73E0) | ((value & 0x7) << 12) | ((value >> 3) << 5);
                     this.scrollWriteToggle = false;
                 }
-                console.log(`PPUSCROLL Frame ${this.frame}: fineX=${this.fineX}, tempAddr=0x${this.tempAddr.toString(16)}`);
+                this.logger.log(3, `PPUSCROLL Frame ${this.frame}: fineX=${this.fineX}, tempAddr=0x${this.tempAddr.toString(16)}`);
                 break;
             case 0x6: // PPUADDR
                 if (!this.addrWriteToggle) {
@@ -162,7 +170,7 @@ export class Ppu2C02 {
                     this.vramAddr = this.tempAddr;
                     this.addrWriteToggle = false;
                 }
-                console.log(`PPUADDR: vramAddr=0x${this.vramAddr.toString(16)}`);
+                this.logger.log(3, `PPUADDR: vramAddr=0x${this.vramAddr.toString(16)}`);
                 break;
             case 0x7: // PPUDATA
                 this.writeVram(this.vramAddr, value);
@@ -201,10 +209,10 @@ export class Ppu2C02 {
                 this.palette[palIndex - 0x10] = value; // Mirror palette entries
             }
             this.palette[palIndex] = value;
-            console.log(`Palette write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
+            this.logger.log(3, `Palette write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
         } else if (address >= 0x2000 && address < 0x3000) {
             this.vram[this.getMirroredNametableAddress(address)] = value;
-            console.log(`VRAM write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
+            this.logger.log(3, `VRAM write Frame ${this.frame}: addr=0x${address.toString(16)}, value=0x${value.toString(16)}`);
         }
     }
 
@@ -256,8 +264,8 @@ export class Ppu2C02 {
     }
 
     /**
-     * Sets a pixel's color in the canvas buffer.
-     * @param data canvas buffer
+     * Sets a pixel's color in the ImageData buffer.
+     * @param data ImageData buffer
      * @param screenX X position on screen
      * @param screenY Y position on screen
      * @param colorIdx Palette color index
@@ -273,10 +281,10 @@ export class Ppu2C02 {
 
     /**
      * Renders the background layer of the frame.
-     * @param data canvas buffer
-     * @param patternBase Pattern table base address (0x0000 or 0x1000)
+     * @param data ImageData buffer
+     * @param backgroundPatterns Pattern table base address (0x0000 or 0x1000)
      */
-    private renderBackground(data: Uint8ClampedArray, patternBase: number): void {
+    private renderBackground(data: Uint8ClampedArray, backgroundPatterns: number): void {
         const coarseX = (this.latchedVramAddr & 0x1F); // Bits 0-4
         const coarseY = (this.latchedVramAddr >> 5) & 0x1F; // Bits 5-9
         const fineY = (this.latchedVramAddr >> 12) & 0x7; // Bits 12-14
@@ -305,7 +313,7 @@ export class Ppu2C02 {
                     continue;
                 }
 
-                const tileAddrPattern = patternBase + tileIndex * 16;
+                const tileAddrPattern = backgroundPatterns + tileIndex * 16;
                 const attrX = Math.floor(tileX / 4);
                 const attrY = Math.floor(tileY / 4);
                 const attrByte = this.readVram((0x2000 | (ntSelect << 10)) + 0x3C0 + attrY * 8 + attrX);
@@ -320,7 +328,7 @@ export class Ppu2C02 {
                 this.setPixelColor(data, screenX, screenY, this.palette[colorIdx & 0x1F]);
 
                 if ((screenY < 32 || screenY >= 160) && screenX === 0) {
-                    console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${this.latchedFineX}, coarseY=${coarseY}, fineY=${fineY}`);
+                    this.logger.log(3, `BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${this.latchedFineX}, coarseY=${coarseY}, fineY=${fineY}`);
                 }
             }
         }
@@ -328,10 +336,10 @@ export class Ppu2C02 {
 
     /**
      * Renders the sprite layer of the frame.
-     * @param data canvas buffer
-     * @param spritePatternBase Sprite pattern table base address (0x0000 or 0x1000)
+     * @param data ImageData buffer
+     * @param spritePatterns Sprite pattern table base address (0x0000 or 0x1000)
      */
-    private renderSprites(data: Uint8ClampedArray, spritePatternBase: number): void {
+    private renderSprites(data: Uint8ClampedArray, spritePatterns: number): void {
         const spriteHeight = 8; // Hardcoded 8x8 sprites
 
         for (let i = 252; i >= 0; i -= 4) { // Reverse order (sprite 0 on top)
@@ -347,7 +355,7 @@ export class Ppu2C02 {
                 continue;
             }
 
-            const tileAddr = spritePatternBase + tileIndex * 16;
+            const tileAddr = spritePatterns + tileIndex * 16;
             for (let py = 0; py < spriteHeight; py++) {
                 const screenY = spriteY + py;
                 if (screenY < 0 || screenY >= 240) continue;
@@ -363,7 +371,7 @@ export class Ppu2C02 {
                     this.setPixelColor(data, screenX, screenY, this.palette[colorIdx]);
 
                     if (spriteY >= 160) {
-                        console.log(`Sprite ${i / 4}, Y=${spriteY}, py=${py}, screenY=${screenY}, tileIndex=0x${tileIndex.toString(16)}, attr=0x${attributes.toString(16)}, X=${spriteX}`);
+                        this.logger.log(3, `Sprite ${i / 4}, Y=${spriteY}, py=${py}, screenY=${screenY}, tileIndex=0x${tileIndex.toString(16)}, attr=0x${attributes.toString(16)}, X=${spriteX}`);
                     }
                 }
             }
@@ -372,7 +380,7 @@ export class Ppu2C02 {
 
     /**
      * Renders a single frame (background and sprites).
-     * @returns canvas containing the rendered frame, or null if rendering is disabled
+     * @returns ImageData containing the rendered frame, or null if rendering is disabled
      */
     renderFrame(): ImageData | null {
         if (!(this.ppumask & 0x18)) { // Neither background nor sprite rendering enabled
