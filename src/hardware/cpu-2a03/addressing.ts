@@ -1,5 +1,5 @@
-import { AddressingMode } from "../interfaces/op-code";
-import { Cpu2A03 } from "../hardware/cpu-2a03";
+import { AddressingMode } from "../../interfaces/op-code";
+import { Cpu2A03 } from "./cpu-2a03";
 
 export function getAddressingMode(cpu: Cpu2A03, mode: AddressingMode): () => void {
     const addressingMap: { [key in AddressingMode]: () => void } = {

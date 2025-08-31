@@ -1,5 +1,5 @@
-import { Flag, Register } from "../interfaces/op-code";
-import { Cpu2A03 } from "../hardware/cpu-2a03";
+import { Flag, Register } from "../../interfaces/op-code";
+import { Cpu2A03 } from "./cpu-2a03";
 
 export function getInstructionExecutor(cpu: Cpu2A03, instruction: string): () => void {
     const instructionMap: { [key: string]: () => void } = {

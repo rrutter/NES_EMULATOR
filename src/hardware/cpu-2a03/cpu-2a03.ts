@@ -1,9 +1,9 @@
-import { MemoryBus } from "../interfaces/memory-bus";
-import { AddressingMode, Opcode, Flag, Register } from "../interfaces/op-code";
-import { getInstructionExecutor } from "../util/cpu-instructions";
-import { getAddressingMode } from "../util/cpu-addressing";
-import { padHex, MemoryAccess } from "../util/helpers";
-import opcodesData from '../data/opcodes.json';
+import { MemoryBus } from "../../interfaces/memory-bus";
+import { AddressingMode, Opcode, Flag, Register } from "../../interfaces/op-code";
+import { getInstructionExecutor } from "./instructions";
+import { getAddressingMode } from "./addressing";
+import { padHex, MemoryAccess } from "../../util/helpers";
+import opcodesData from '../../data/opcodes.json';
 
 export class Cpu2A03 {
     A: number = 0; // Accumulator
@@ -13,8 +13,8 @@ export class Cpu2A03 {
     PC: number = 0; // Program counter
     SR: number = 0x34; // Status register (N V 1 B D I Z C), init with I=1, unused=1
     private cycles: number = 0; // Cycle counter
-    addrResult: { address: number; pageCrossed: boolean } = { address: 0, pageCrossed: false }; // Public for cpu-addressing.ts
-    public memory: MemoryAccess;
+    addrResult: { address: number; pageCrossed: boolean } = { address: 0, pageCrossed: false }; // Public for addressing.ts
+    private memory: MemoryAccess;
     private opcodes: { [key: number]: { exec: () => void; mode: () => void; bytes: number; cycles: number } } = {};
 
     constructor(bus: MemoryBus) {

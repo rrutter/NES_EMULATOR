@@ -1,4 +1,4 @@
-import { Cpu2A03 } from './hardware/cpu-2a03';
+import { Cpu2A03 } from './hardware/cpu-2a03/cpu-2a03';
 import { Ppu2C02 } from './hardware/ppu-2c02';
 import { Apu2A03 } from './hardware/apu-2a03';
 import { NromCartridge } from './game/cartridge';
