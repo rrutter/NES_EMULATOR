@@ -221,135 +221,180 @@ export class Ppu2C02 {
         return 0x2000 + (mirroredTable * 0x400) + offset;
     }
 
+    /**
+     * Decodes a background pixel from pattern table data.
+     * @param tileAddrPattern Base address of the tile in the pattern table
+     * @param px X position within the tile (0-7)
+     * @param py Y position within the tile (0-7)
+     * @returns Palette index (0-3)
+     */
+    private decodeBackgroundPixel(tileAddrPattern: number, px: number, py: number): number {
+        const lowByte = this.readVram(tileAddrPattern + py);
+        const highByte = this.readVram(tileAddrPattern + py + 8);
+        const bitLow = (lowByte >> (7 - px)) & 0x01;
+        const bitHigh = (highByte >> (7 - px)) & 0x01;
+        return (bitHigh << 1) | bitLow;
+    }
+
+    /**
+     * Decodes a sprite pixel from pattern table data.
+     * @param tileAddr Base address of the sprite tile in the pattern table
+     * @param px X position within the sprite (0-7)
+     * @param py Y position within the sprite (0-7)
+     * @param flipH Whether to flip horizontally
+     * @param flipV Whether to flip vertically
+     * @returns Palette index (0-3)
+     */
+    private decodeSpritePixel(tileAddr: number, px: number, py: number, flipH: boolean, flipV: boolean): number {
+        const tilePy = flipV ? (7 - py) : py;
+        const tilePx = flipH ? (7 - px) : px;
+        const lowByte = this.readVram(tileAddr + tilePy);
+        const highByte = this.readVram(tileAddr + tilePy + 8);
+        const bitLow = (lowByte >> (7 - tilePx)) & 0x01;
+        const bitHigh = (highByte >> (7 - tilePx)) & 0x01;
+        return (bitHigh << 1) | bitLow;
+    }
+
+    /**
+     * Sets a pixel's color in the canvas buffer.
+     * @param data canvas buffer
+     * @param screenX X position on screen
+     * @param screenY Y position on screen
+     * @param colorIdx Palette color index
+     */
+    private setPixelColor(data: Uint8ClampedArray, screenX: number, screenY: number, colorIdx: number): void {
+        const color = this.getColor(colorIdx);
+        const idx = (screenY * 256 + screenX) * 4;
+        data[idx] = color.r;
+        data[idx + 1] = color.g;
+        data[idx + 2] = color.b;
+        data[idx + 3] = 255;
+    }
+
+    /**
+     * Renders the background layer of the frame.
+     * @param data canvas buffer
+     * @param patternBase Pattern table base address (0x0000 or 0x1000)
+     */
+    private renderBackground(data: Uint8ClampedArray, patternBase: number): void {
+        const coarseX = (this.latchedVramAddr & 0x1F); // Bits 0-4
+        const coarseY = (this.latchedVramAddr >> 5) & 0x1F; // Bits 5-9
+        const fineY = (this.latchedVramAddr >> 12) & 0x7; // Bits 12-14
+        const baseNt = (this.latchedVramAddr >> 10) & 0x3; // Bits 10-11
+        const ntAddr = 0x2000 | (baseNt << 10);
+        const attrAddr = ntAddr + 0x3C0;
+
+        for (let screenY = 0; screenY < 240; screenY++) {
+            const totalPixelY = screenY + coarseY * 8 + fineY;
+            const tileY = Math.floor(totalPixelY / 8) % 30;
+            const py = totalPixelY % 8;
+            const ntSelectY = (Math.floor(totalPixelY / 240) % 2) ? (baseNt ^ 0x2) : baseNt; // Toggle nametable vertically
+
+            for (let screenX = 0; screenX < 256; screenX++) {
+                const totalPixelX = screenX + coarseX * 8 + this.latchedFineX;
+                const tileX = Math.floor(totalPixelX / 8) % 32;
+                const px = totalPixelX % 8;
+                const ntSelectX = (Math.floor(totalPixelX / 256) % 2) ? (baseNt ^ 0x1) : baseNt; // Toggle nametable horizontally
+                const ntSelect = this.mirroring === 'vertical' ? ntSelectY : ntSelectX;
+
+                // Fetch tile and attribute
+                const tileAddr = (0x2000 | (ntSelect << 10)) + tileY * 32 + tileX;
+                const tileIndex = this.readVram(tileAddr);
+                if (tileIndex === 0x00 && tileAddr >= 0x2280 && tileAddr <= 0x23BF && this.palette[0] === 0x0F) {
+                    this.setPixelColor(data, screenX, screenY, this.palette[0]);
+                    continue;
+                }
+
+                const tileAddrPattern = patternBase + tileIndex * 16;
+                const attrX = Math.floor(tileX / 4);
+                const attrY = Math.floor(tileY / 4);
+                const attrByte = this.readVram((0x2000 | (ntSelect << 10)) + 0x3C0 + attrY * 8 + attrX);
+                const quadX = (tileX % 4 >= 2) ? 1 : 0;
+                const quadY = (tileY % 4 >= 2) ? 1 : 0;
+                const attrShift = (quadY * 2 + quadX) * 2;
+                const palHigh = (attrByte >> attrShift) & 0x03;
+
+                // Decode and set pixel
+                const palIdx = this.decodeBackgroundPixel(tileAddrPattern, px, py);
+                const colorIdx = palIdx === 0 ? 0 : (palHigh * 4 + palIdx);
+                this.setPixelColor(data, screenX, screenY, this.palette[colorIdx & 0x1F]);
+
+                if ((screenY < 32 || screenY >= 160) && screenX === 0) {
+                    console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${this.latchedFineX}, coarseY=${coarseY}, fineY=${fineY}`);
+                }
+            }
+        }
+    }
+
+    /**
+     * Renders the sprite layer of the frame.
+     * @param data canvas buffer
+     * @param spritePatternBase Sprite pattern table base address (0x0000 or 0x1000)
+     */
+    private renderSprites(data: Uint8ClampedArray, spritePatternBase: number): void {
+        const spriteHeight = 8; // Hardcoded 8x8 sprites
+
+        for (let i = 252; i >= 0; i -= 4) { // Reverse order (sprite 0 on top)
+            const spriteY = this.oam[i] + 1; // Standard NES Y offset
+            const tileIndex = this.oam[i + 1];
+            const attributes = this.oam[i + 2];
+            const spriteX = this.oam[i + 3];
+            const palHigh = (attributes & 0x03) + 4; // Sprite palettes at 0x10-0x1F
+            const flipH = (attributes & 0x40) !== 0;
+            const flipV = (attributes & 0x80) !== 0;
+
+            if (spriteY > 239 || spriteY <= -spriteHeight || spriteX >= 256 || spriteX <= -8) {
+                continue;
+            }
+
+            const tileAddr = spritePatternBase + tileIndex * 16;
+            for (let py = 0; py < spriteHeight; py++) {
+                const screenY = spriteY + py;
+                if (screenY < 0 || screenY >= 240) continue;
+
+                for (let px = 0; px < 8; px++) {
+                    const screenX = spriteX + px;
+                    if (screenX < 0 || screenX >= 256) continue;
+
+                    const palIdx = this.decodeSpritePixel(tileAddr, px, py, flipH, flipV);
+                    if (palIdx === 0) continue; // Transparent pixel
+
+                    const colorIdx = (palHigh * 4 + palIdx) & 0x1F;
+                    this.setPixelColor(data, screenX, screenY, this.palette[colorIdx]);
+
+                    if (spriteY >= 160) {
+                        console.log(`Sprite ${i / 4}, Y=${spriteY}, py=${py}, screenY=${screenY}, tileIndex=0x${tileIndex.toString(16)}, attr=0x${attributes.toString(16)}, X=${spriteX}`);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Renders a single frame (background and sprites).
+     * @returns canvas containing the rendered frame, or null if rendering is disabled
+     */
     renderFrame(): ImageData | null {
         if (!(this.ppumask & 0x18)) { // Neither background nor sprite rendering enabled
             return null;
         }
 
-        const imageData = new ImageData(256, 240);
-        const data = imageData.data;
-        const patternBase = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table
-        const spritePatternBase = (this.ppuctrl & 0x08) ? 0x1000 : 0x0000; // Sprite pattern table
-        const spriteHeight = 8; // Force 8x8 sprites for simplicity
+        const canvas = new ImageData(256, 240);
+        const data = canvas.data;
+        const backgroundPatterns = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table
+        const spritePatterns = (this.ppuctrl & 0x08) ? 0x1000 : 0x0000; // Sprite pattern table
 
-        // Background rendering
+        // Render background if enabled
         if (this.ppumask & 0x08) {
-            const coarseX = (this.latchedVramAddr & 0x1F); // Bits 0-4
-            const coarseY = (this.latchedVramAddr >> 5) & 0x1F; // Bits 5-9
-            const fineY = (this.latchedVramAddr >> 12) & 0x7; // Bits 12-14
-            const baseNt = (this.latchedVramAddr >> 10) & 0x3; // Bits 10-11
-            const ntAddr = 0x2000 | (baseNt << 10);
-            const attrAddr = ntAddr + 0x3C0;
-
-            for (let screenY = 0; screenY < 240; screenY++) {
-                const totalPixelY = screenY + coarseY * 8 + fineY;
-                const tileY = Math.floor(totalPixelY / 8) % 30;
-                const py = totalPixelY % 8;
-                const ntSelectY = (Math.floor(totalPixelY / 240) % 2) ? (baseNt ^ 0x2) : baseNt; // Toggle nametable vertically
-
-                for (let screenX = 0; screenX < 256; screenX++) {
-                    const totalPixelX = screenX + coarseX * 8 + this.latchedFineX;
-                    const tileX = Math.floor(totalPixelX / 8) % 32;
-                    const px = totalPixelX % 8;
-                    const ntSelectX = (Math.floor(totalPixelX / 256) % 2) ? (baseNt ^ 0x1) : baseNt; // Toggle nametable horizontally
-                    const ntSelect = this.mirroring === 'vertical' ? ntSelectY : ntSelectX;
-
-                    // Fetch tile and attribute
-                    const tileAddr = (0x2000 | (ntSelect << 10)) + tileY * 32 + tileX;
-                    const tileIndex = this.readVram(tileAddr);
-                    if (tileIndex === 0x00 && tileAddr >= 0x2280 && tileAddr <= 0x23BF && this.palette[0] === 0x0F) {
-                        const color = this.getColor(this.palette[0]);
-                        const idx = (screenY * 256 + screenX) * 4;
-                        data[idx] = color.r;
-                        data[idx + 1] = color.g;
-                        data[idx + 2] = color.b;
-                        data[idx + 3] = 255;
-                        continue;
-                    }
-
-                    const tileAddrPattern = patternBase + tileIndex * 16;
-                    const attrX = Math.floor(tileX / 4);
-                    const attrY = Math.floor(tileY / 4);
-                    const attrByte = this.readVram((0x2000 | (ntSelect << 10)) + 0x3C0 + attrY * 8 + attrX);
-                    const quadX = (tileX % 4 >= 2) ? 1 : 0;
-                    const quadY = (tileY % 4 >= 2) ? 1 : 0;
-                    const attrShift = (quadY * 2 + quadX) * 2;
-                    const palHigh = (attrByte >> attrShift) & 0x03;
-
-                    // Decode pixel
-                    const lowByte = this.readVram(tileAddrPattern + py);
-                    const highByte = this.readVram(tileAddrPattern + py + 8);
-                    const bitLow = (lowByte >> (7 - px)) & 0x01;
-                    const bitHigh = (highByte >> (7 - px)) & 0x01;
-                    const palIdx = (bitHigh << 1) | bitLow;
-
-                    // Set background pixel
-                    const colorIdx = palIdx === 0 ? 0 : (palHigh * 4 + palIdx);
-                    const color = this.getColor(this.palette[colorIdx & 0x1F]);
-                    const idx = (screenY * 256 + screenX) * 4;
-                    data[idx] = color.r;
-                    data[idx + 1] = color.g;
-                    data[idx + 2] = color.b;
-                    data[idx + 3] = 255;
-
-                    if ((screenY < 32 || screenY >= 160) && screenX === 0) {
-                        console.log(`BG Frame ${this.frame}, Y=${screenY}: tileAddr=0x${tileAddr.toString(16)}, tileIndex=0x${tileIndex.toString(16)}, palIdx=${palIdx}, palHigh=${palHigh}, attrAddr=0x${((0x2000 | (ntSelect << 10)) + 0x3C0).toString(16)}, colorIdx=${colorIdx}, coarseX=${coarseX}, fineX=${this.latchedFineX}, coarseY=${coarseY}, fineY=${fineY}`);
-                    }
-                }
-            }
+            this.renderBackground(data, backgroundPatterns);
         }
 
-        // Sprite rendering
+        // Render sprites if enabled
         if (this.ppumask & 0x10) {
-            for (let i = 252; i >= 0; i -= 4) { // Reverse order (sprite 0 on top)
-                const spriteY = this.oam[i] + 1; // Standard NES Y offset
-                const tileIndex = this.oam[i + 1];
-                const attributes = this.oam[i + 2];
-                const spriteX = this.oam[i + 3];
-                const palHigh = (attributes & 0x03) + 4; // Sprite palettes at 0x10-0x1F
-                const flipH = (attributes & 0x40) !== 0;
-                const flipV = (attributes & 0x80) !== 0;
-
-                if (spriteY > 239 || spriteY <= -spriteHeight || spriteX >= 256 || spriteX <= -8) {
-                    continue;
-                }
-
-                const tileAddr = spritePatternBase + tileIndex * 16;
-                for (let py = 0; py < spriteHeight; py++) {
-                    const screenY = spriteY + py;
-                    if (screenY < 0 || screenY >= 240) continue;
-
-                    const tilePy = flipV ? (spriteHeight - 1 - py) : py;
-                    const lowByte = this.readVram(tileAddr + tilePy);
-                    const highByte = this.readVram(tileAddr + tilePy + 8);
-
-                    for (let px = 0; px < 8; px++) {
-                        const screenX = spriteX + px;
-                        if (screenX < 0 || screenX >= 256) continue;
-
-                        const tilePx = flipH ? (7 - px) : px;
-                        const bitLow = (lowByte >> (7 - tilePx)) & 0x01;
-                        const bitHigh = (highByte >> (7 - tilePx)) & 0x01;
-                        const palIdx = (bitHigh << 1) | bitLow;
-
-                        if (palIdx === 0) continue; // Transparent pixel
-
-                        const idx = (screenY * 256 + screenX) * 4;
-                        const color = this.getColor(this.palette[(palHigh * 4 + palIdx) & 0x1F]);
-                        data[idx] = color.r;
-                        data[idx + 1] = color.g;
-                        data[idx + 2] = color.b;
-                        data[idx + 3] = 255;
-
-                        if (spriteY >= 160) {
-                            console.log(`Sprite ${i / 4}, Y=${spriteY}, py=${py}, screenY=${screenY}, tileIndex=0x${tileIndex.toString(16)}, attr=0x${attributes.toString(16)}, X=${spriteX}`);
-                        }
-                    }
-                }
-            }
+            this.renderSprites(data, spritePatterns);
         }
 
-        return imageData;
+        return canvas;
     }
 
     private getColor(index: number): { r: number; g: number; b: number } {
