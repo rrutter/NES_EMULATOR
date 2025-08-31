@@ -25,6 +25,14 @@ export enum Flag {
     Negative = 0x80,
 }
 
+// Define registers for type safety
+export enum Register {
+    A = 'A',
+    X = 'X',
+    Y = 'Y',
+    SP = 'SP',
+}
+
 export interface Opcode {
     instruction: string;
     mode: AddressingMode;

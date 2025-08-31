@@ -1,14 +1,6 @@
 import { MemoryBus } from "../interfaces/memory-bus";
-import {Opcode, AddressingMode, Flag} from "../interfaces/op-code"
+import {Opcode, AddressingMode, Flag, Register} from "../interfaces/op-code"
 import opcodesData from '../data/opcodes.json';
-
-// Define registers for type safety
-enum Register {
-    A = 'A',
-    X = 'X',
-    Y = 'Y',
-    SP = 'SP',
-}
 
 export class Cpu2A03 {
     A: number = 0; // Accumulator
