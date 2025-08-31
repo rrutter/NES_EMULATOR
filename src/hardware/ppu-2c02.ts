@@ -1,7 +1,7 @@
 import { Cpu2A03 } from './cpu-2a03/cpu-2a03';
 import palette from '../data/palette.json';
 import { MemoryBus } from "../interfaces/memory-bus";
-import { Logger } from "../util/Logger";
+import { Logger } from "../util/logger";
 
 export class Ppu2C02 {
     private bus: MemoryBus;
