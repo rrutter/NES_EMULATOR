@@ -14,13 +14,17 @@ export class Cpu {
     SR: number = 0x34; // Status register (N V 1 B D I Z C), init with I=1, unused=1
     private cycles: number = 0; // Cycle counter
     addrResult: { address: number; pageCrossed: boolean } = { address: 0, pageCrossed: false }; // Public for addressing.ts
-    private memory: MemoryAccess;
+    public memory: MemoryAccess;
     private opcodes: { [key: number]: { exec: () => void; mode: () => void; bytes: number; cycles: number } } = {};
 
     constructor(bus: MemoryBus) {
         this.memory = new MemoryAccess(bus, () => this.SP, (value) => this.SP = value);
         this.initializeOpcodes();
         this.reset();
+    }
+
+    getMemory(): MemoryAccess {
+        return this.memory;
     }
 
     private initializeOpcodes() {
@@ -143,18 +147,8 @@ export class Cpu {
         this.cycles += this.addrResult.pageCrossed ? 1 : 0;
     }
 
-    public logicalAnd() {
-        this.A &= this.memory.read(this.addrResult.address);
-        this.updateZN(this.A);
-    }
-
-    public logicalOr() {
-        this.A |= this.memory.read(this.addrResult.address);
-        this.updateZN(this.A);
-    }
-
-    public exclusiveOr() {
-        this.A ^= this.memory.read(this.addrResult.address);
+    public logicalOperation(operator: (a: number, b: number) => number) {
+        this.A = operator(this.A, this.memory.read(this.addrResult.address)) & 0xFF;
         this.updateZN(this.A);
     }
 
