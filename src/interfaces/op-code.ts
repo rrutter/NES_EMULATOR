@@ -38,4 +38,6 @@ export interface Opcode {
     mode: AddressingMode;
     bytes: number;
     cycles: number;
+    /** If true, add +1 cycle when the indexed addressing mode crosses a page. */
+    pageCross?: boolean;
 }

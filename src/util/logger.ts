@@ -25,8 +25,11 @@ export class Logger {
      * @param level The log level for this message
      * @param message The message to log
      */
-    log(level: number, message: string): void {
+    log(level: number, message: string | (() => string)): void {
         if (this.logLevel >= level) {
+            if (typeof message === 'function') {
+                message = message();
+            }
             const prefix = `[${this.moduleName}]`;
             let color: string;
             switch (level) {

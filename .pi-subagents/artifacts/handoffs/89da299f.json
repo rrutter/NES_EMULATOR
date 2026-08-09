@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "89da299f",
+  "mode": "parallel",
+  "source": "foreground",
+  "cwd": "/Users/rrutter81/AI/nes-emu/project",
+  "createdAt": 1786290568638,
+  "updatedAt": 1786290963879,
+  "groups": [
+    {
+      "stepIndex": 0,
+      "baseCommit": "25e9d1fdb5034f676a7615f9263237c5d22322b5",
+      "repoRoot": "/Users/rrutter81/AI/nes-emu/project",
+      "children": [
+        {
+          "index": 0,
+          "taskIndex": 0,
+          "agent": "worker",
+          "status": "completed",
+          "summary": "Work complete. Branch `pi-parallel-89da299f-0`, commit `a90c3db`, clean tree.\n\n## Final report\n\n**Mappers implemented (all in `src/game/mappers/`):**\n- **NROM (0)** — 16/32KB PRG mirroring, CHR-ROM/CHR-RAM, PRG-RAM window only when header/battery indicates\n- **MMC1 (1)** — 5-bit serial shift register, reset on bit 7, control reg with all 4 mirroring modes (incl. single-screen), 4KB/8KB CHR banking, all 4 PRG modes (32KB pair / fix-first / fix-last), PRG-RAM enable bit. *Caveat: consecutive-cycle write ignore not emulated* (needs CPU-cycle awareness; no games depend on it)\n- **UxROM (2)** — switchable 16KB at $8000, fixed last at $C000, bus conflicts tolerated\n- **CNROM (3)** — 8KB CHR banking, fixed PRG\n- **MMC3 (4)** — R0–R7 bank regs (2×2KB + 4×1KB CHR, 2×8KB PRG), PRG mode and CHR A12 inversion, $A000 mirroring, PRG-RAM protect, full IRQ latch/reload/enable/disable-ack; `notifyScanline()` clocks the counter, `irqPending()` exposes the line exactly as nes.ts expects\n\n**Header parsing:** full iNES + NES 2.0 (mapper high nibble & submapper from byte 8 when `(flags7 & 0x0C) === 0x08`, size MSBs from byte 9, RAM shift counts from bytes 10/11), trainer skip, four-screen/battery flags, truncation validation. *Caveat: NES 2.0 exponent-multiplier size encoding (nibble 0xF) unsupported* — irrelevant for mappers 0–4.\n\n**Cross-component needs:**\n1. PPU must call `notifyScanline()` once per rendered scanline at the A12-rise point for MMC3 IRQ games (contract already specifies this)\n2. `src/index.ts` has a pre-existing `tsc --noEmit` error (line 66, `new ImageData(buffer, 256, 240)` ArrayBuffer typing) — integrator-owned, esbuild build unaffected",
+          "outputPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/89da299f_worker_0_output.md",
+          "sessionPath": "/Users/rrutter81/.pi/agent/sessions/--Users-rrutter81-AI-nes-emu--/2026-08-09T15-49-28-517Z_019fe736-fd45-7a1d-882c-df7974b2f104.jsonl",
+          "patch": {
+            "path": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/worktree-diffs/89da299f/task-0-worker.patch",
+            "branch": "pi-parallel-89da299f-0",
+            "changed": true,
+            "diffStat": "src/game/cartridge.ts     | 134 +++++++++++++++++-----------\n src/game/mappers/base.ts  |  91 +++++++++++++++++++\n src/game/mappers/cnrom.ts |  43 +++++++++\n src/game/mappers/mmc1.ts  | 111 +++++++++++++++++++++++\n src/game/mappers/mmc3.ts  | 126 ++++++++++++++++++++++++++\n src/game/mappers/nrom.ts  |  32 +++++++\n src/game/mappers/uxrom.ts |  43 +++++++++\n test/mappers.ts           | 221 ++++++++++++++++++++++++++++++++++++++++++++++\n 8 files changed, 747 insertions(+), 54 deletions(-)",
+            "filesChanged": 8,
+            "insertions": 747,
+            "deletions": 54
+          }
+        }
+      ],
+      "cleanup": {
+        "state": "complete",
+        "tasks": [
+          {
+            "index": 0,
+            "path": "/var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-89da299f-0",
+            "branch": "pi-parallel-89da299f-0",
+            "worktreeRemoved": true,
+            "branchRemoved": true
+          }
+        ],
+        "pruned": true
+      }
+    }
+  ]
+}

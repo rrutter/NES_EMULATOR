@@ -1,0 +1,217 @@
+{
+  "runId": "89da299f",
+  "agent": "worker",
+  "task": "[Read from: /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-89da299f-0/context.md, /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-89da299f-0/plan.md]\n\nYou are a delegated subagent running from a fork of the parent session. Treat the inherited conversation as reference-only context, not a live thread to continue. Do not continue or answer prior messages as if they are waiting for a reply. Your sole job is to execute the task below and return a focused result for that task using your tools.\n\nTask:\nYou are cartridge-agent on a TypeScript NES emulator. FIRST read AGENTS.md in the repo root — it defines your file ownership and the Cartridge contract. Then read src/game/cartridge.ts, src/interfaces/cartridge.ts, and test/smoke.ts.\n\nMission: turn the ROM loader into a real multi-mapper cartridge layer so many different games play.\n1. Run `npm install` first.\n2. createCartridge(romBytes: Uint8Array): full iNES + NES 2.0 parsing — magic, PRG/CHR bank counts, flags6/flags7 mapper nibbles plus NES 2.0 mapper high bits (byte 8) when the NES 2.0 indicator (flags7 & 0x0C) == 0x08, submapper, trainer skip, four-screen vs horizontal/vertical from flags6, battery flag (track it; PRG-RAM persistence itself is out of scope), PRG-RAM presence. CHR size 0 => 8KB CHR-RAM (writable via ppuWrite).\n3. Mappers, each in src/game/mappers/ with a clean common base where sensible:\n   - 0 NROM (move/keep existing behavior; PRG-RAM at 0x6000-0x7FFF when present).\n   - 1 MMC1: 5-bit serial shift register (write bit0, reset on bit7), control (mirroring modes incl. single-screen, PRG/CHR modes), CHR bank 0/1 (4KB granularity), PRG bank (16KB granularity, fix first/last modes). Consecutive-cycle write ignore is optional — note if skipped.\n   - 2 UxROM: 16KB switchable bank at 0x8000, fixed last bank at 0xC000, bus conflicts tolerated.\n   - 3 CNROM: 8KB CHR bank select.\n   - 4 MMC3 (TxROM): bank select $8000 + bank data $8001 (R0-R7, 2×2KB CHR banks, 2×8KB + mode-dependent PRG banks), PRG modes, CHR A12 inversion mode, mirroring register $A000, PRG-RAM protect $A001, IRQ latch/reload/reload-enable/enable registers $C000-$E001. IRQ counter clocked via notifyScanline() (called by the PPU once per rendered scanline at the A12-rise point); irqPending() returns the asserted IRQ line — nes.ts already polls it each instruction and calls cpu.triggerIRQ().\n4. Keep the Cartridge contract EXACTLY (src/interfaces/cartridge.ts — do not edit). getMirroring() must reflect runtime changes (MMC1/MMC3).\n5. Verify: `npm run build` passes; `npm run test:smoke` (smb.nes = mapper 0) passes unchanged; `npm run test:nestest` unaffected (baseline: 4370 lines). Add test/mappers.ts (new file; runnable via `node test/run.js mappers`) that builds synthetic ROM images per mapper and asserts bank switching: e.g. fill PRG banks with bank-number signatures, switch banks via register writes, read expected signature bytes; MMC1 serial writes; MMC3 IRQ counter decrementing per notifyScanline and irqPending assertion at 0.\n6. Commit on your branch. Final report: test outputs, mappers implemented + caveats, cross-component needs. Do NOT touch other agents' files (cpu-2a03/, ppu, apu, input, nes.ts, emulator.ts, index.ts, AGENTS.md, package.json, existing test files) or the ROM binaries in src/game/. Do not leave the project directory.",
+  "exitCode": 0,
+  "usage": {
+    "input": 176925,
+    "output": 23730,
+    "cacheRead": 1162940,
+    "cacheWrite": 0,
+    "cost": 0,
+    "turns": 22
+  },
+  "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+  "attemptedModels": [
+    "fireworks/accounts/fireworks/models/kimi-k3:high"
+  ],
+  "modelAttempts": [
+    {
+      "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+      "success": true,
+      "exitCode": 0,
+      "usage": {
+        "input": 176925,
+        "output": 23730,
+        "cacheRead": 1162940,
+        "cacheWrite": 0,
+        "cost": 0,
+        "turns": 22
+      }
+    }
+  ],
+  "durationMs": 391966,
+  "toolCount": 28,
+  "launchContractDigest": "b1db38713c607d641d44e72a9d19aaad769944bc1742d1cea97c04fb733874fe",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "configured": [],
+    "effective": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "effective": 0
+    }
+  },
+  "acceptance": {
+    "status": "checked",
+    "evidenceStatus": "checked",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "write-capable worker/task"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "write-capable worker/task"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "passed",
+        "message": "Required criterion 'criterion-1' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "passed",
+        "message": "changed-files evidence present."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "passed",
+        "message": "tests-added evidence present."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "All requested mappers (0/1/2/3/4) and full iNES+NES 2.0 parsing implemented and verified by 47 passing synthetic-ROM assertions; smoke/nestest unchanged from baseline; only owned files modified (src/game/cartridge.ts, src/game/mappers/*, test/mappers.ts added)"
+        }
+      ],
+      "changedFiles": [
+        "src/game/cartridge.ts",
+        "src/game/mappers/base.ts",
+        "src/game/mappers/nrom.ts",
+        "src/game/mappers/mmc1.ts",
+        "src/game/mappers/uxrom.ts",
+        "src/game/mappers/cnrom.ts",
+        "src/game/mappers/mmc3.ts"
+      ],
+      "testsAddedOrUpdated": [
+        "test/mappers.ts"
+      ],
+      "commandsRun": [
+        {
+          "command": "npm run build",
+          "result": "passed",
+          "summary": "esbuild bundle succeeded"
+        },
+        {
+          "command": "node test/run.js mappers",
+          "result": "passed",
+          "summary": "mappers: all checks passed (47 assertions: NROM mirroring/CHR-RAM/battery RAM, UxROM bank select + fixed last bank, CNROM CHR banking, MMC1 serial writes/mirroring modes/PRG+CHR banking/reset, MMC3 PRG+CHR banking/A12 inversion/mirroring reg/IRQ latch-reload-assert-ack, header flags, trainer skip, smb.nes parse)"
+        },
+        {
+          "command": "npm run test:smoke",
+          "result": "passed",
+          "summary": "smoke: smb.nes frames=120 cpuCycles=3951271 distinctColors=9 fbHash=5bc67098 — identical to baseline hash"
+        },
+        {
+          "command": "npm run test:nestest",
+          "result": "failed",
+          "summary": "MISMATCH at golden line 4371 after 4370 matching instructions — identical to pre-change baseline (CPU issue owned by cpu-agent, cartridge work did not regress it)"
+        },
+        {
+          "command": "npx tsc --noEmit",
+          "result": "failed",
+          "summary": "one pre-existing error in integrator-owned src/index.ts:66 (ImageData DOM typing); zero errors in cartridge-owned files"
+        }
+      ],
+      "validationOutput": [
+        "mappers: all checks passed.",
+        "smoke: smb.nes frames=120 ... fbHash=5bc67098 / smoke: PASS",
+        "nestest baseline preserved: 4370 matching instructions"
+      ],
+      "residualRisks": [
+        "MMC1 consecutive-cycle write ignore not emulated (optional per task; no known game dependence)",
+        "NES 2.0 exponent-multiplier ROM size encoding unsupported (nibble 0xF; not used by mappers 0-4 in practice)",
+        "MMC3 IRQ counter uses the common approximation (reload-on-clock when counter=0) rather than exact A12-rise hardware quirks; verified functionally, edge cases may differ on real-hardware-accurate timing tests",
+        "MMC3 PRG-RAM write-protect bit tracked but enable bit is the one enforced"
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Rewrote src/game/cartridge.ts into parseRom + createCartridge factory over a new mappers/ suite (base class + NROM/MMC1/UxROM/CNROM/MMC3); added test/mappers.ts with synthetic-ROM bank-switching and IRQ assertions",
+      "reviewFindings": [
+        "no blockers"
+      ],
+      "manualNotes": "Branch pi-parallel-89da299f-0 @ a90c3db. smb.nes behavior byte-identical to baseline (same framebuffer hash). PPU agent must call cartridge.notifyScanline() per rendered scanline for MMC3 IRQs; nes.ts already polls irqPending(). Suggest integrator add 'mappers' to the default npm test chain once merged (currently runnable via node test/run.js mappers)."
+    }
+  },
+  "effects": {
+    "fileMutation": {
+      "status": "observed",
+      "expected": true,
+      "attempted": true
+    }
+  },
+  "transcriptPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/89da299f_worker_0_transcript.jsonl",
+  "timestamp": 1786290960957
+}

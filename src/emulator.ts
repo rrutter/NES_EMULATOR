@@ -1,25 +1,30 @@
 import { Nes } from './nes';
-import { MemoryBus } from "./interfaces/memory-bus";
-import { NromCartridge } from './game/cartridge';
+import { Cartridge } from './interfaces/cartridge';
 
+/**
+ * Thin driver over Nes: runs whole frames. Integration-owned — see AGENTS.md.
+ */
 export class Emulator {
-    private bus: MemoryBus;
+    private nes: Nes;
 
-    constructor(prgRom: Uint8Array = new Uint8Array(0x4000), chrRom: Uint8Array = new Uint8Array(0x2000), mirroring: 'horizontal' | 'vertical' = 'horizontal') {
-        const cartridge = new NromCartridge(prgRom, chrRom);
-        this.bus = new Nes(cartridge, mirroring);
+    constructor(cartridge: Cartridge) {
+        this.nes = new Nes(cartridge);
     }
 
-    stepFrame() {
-        const frameCycles = 29781; // NTSC frame (~89,343 PPU dots / 3)
-        const cpu = (this.bus as Nes).getCpu();
-        const ppu = (this.bus as Nes).getPpu();
-        const apu = (this.bus as Nes).getApu();
-        const endCycles = cpu.getCycles() + frameCycles;
-        while (cpu.getCycles() < endCycles) {
-            const cpuCycles = cpu.step();
-            ppu.step(cpuCycles); // Call the PPU's step method
-            apu.step(cpuCycles); // Call the APU's step method
+    /** Run until the PPU completes one full frame. */
+    stepFrame(): void {
+        const ppu = this.nes.getPpu();
+        const targetFrame = ppu.getFrameCount() + 1;
+        let guard = 0;
+        while (ppu.getFrameCount() < targetFrame) {
+            this.nes.step();
+            if (++guard > 40000) {
+                throw new Error('stepFrame guard tripped: frame did not complete');
+            }
         }
+    }
+
+    getNes(): Nes {
+        return this.nes;
     }
 }

@@ -1,16 +1,17 @@
 import { Emulator } from './emulator';
+import { createCartridge } from './game/cartridge';
+// input-agent imports (part of the marked input-agent section)
+import { StandardController } from './hardware/input/standard-controller';
+import { InputMux } from './hardware/input/input-mux';
+import { KeyboardAdapter } from './hardware/input/keyboard';
+import { GamepadAdapter } from './hardware/input/gamepad';
+import { ApuAudioPlayer } from './audio/audio-player';
 
-async function loadRom(url: string): Promise<{ prgRom: Uint8Array; chrRom: Uint8Array; mirroring: 'horizontal' | 'vertical' }> {
+// Integration-owned browser entry point — see AGENTS.md.
+
+async function fetchRomBytes(url: string): Promise<Uint8Array> {
     const response = await fetch(url);
-    const buffer = await response.arrayBuffer();
-    const file = new Uint8Array(buffer);
-    const prgSize = file[4] * 0x4000; // PRG ROM size
-    const chrSize = file[5] * 0x2000; // CHR ROM size
-    const prgRom = file.slice(16, 16 + prgSize);
-    const chrRom = chrSize ? file.slice(16 + prgSize, 16 + prgSize + chrSize) : new Uint8Array(0x2000);
-    const flags6 = file[6];
-    const mirroring = (flags6 & 0x01) ? 'vertical' : 'horizontal';
-    return { prgRom, chrRom, mirroring };
+    return new Uint8Array(await response.arrayBuffer());
 }
 
 class NesEmulator {
@@ -19,17 +20,32 @@ class NesEmulator {
     private ctx: CanvasRenderingContext2D;
     private running: boolean = false;
     private animationFrameId: number | null = null;
+    private audio: ApuAudioPlayer | null = null;
+    private imageData: ImageData = new ImageData(256, 240);
 
-    constructor(prgRom: Uint8Array, chrRom: Uint8Array, mirroring: 'horizontal' | 'vertical', canvasId: string) {
-        this.emulator = new Emulator(prgRom, chrRom, mirroring);
+    constructor(romBytes: Uint8Array, canvasId: string) {
+        this.emulator = new Emulator(createCartridge(romBytes));
         this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
         this.ctx = this.canvas.getContext('2d')!;
         this.ctx.imageSmoothingEnabled = false; // Pixelated rendering
+        this.attachInput();
+    }
+
+    getEmulator(): Emulator {
+        return this.emulator;
     }
 
     start() {
+        // Audio glue: create once, follow the current APU, retry resume on
+        // every call (autoplay policies suspend contexts created pre-gesture).
+        if (!this.audio) {
+            this.audio = new ApuAudioPlayer(this.emulator.getNes().getApu());
+        }
+        this.audio.start();
         if (!this.running) {
             this.running = true;
+            this.lastTimestamp = null;
+            this.frameAccumulator = 0;
             this.runFrame();
         }
     }
@@ -40,6 +56,9 @@ class NesEmulator {
             cancelAnimationFrame(this.animationFrameId);
             this.animationFrameId = null;
         }
+        if (this.audio) {
+            this.audio.stop();
+        }
     }
 
     stepFrame() {
@@ -47,51 +66,101 @@ class NesEmulator {
         this.renderFrame();
     }
 
-    loadNewRom(prgRom: Uint8Array, chrRom: Uint8Array, mirroring: 'horizontal' | 'vertical') {
+    loadNewRom(romBytes: Uint8Array) {
         this.stop();
-        this.emulator = new Emulator(prgRom, chrRom, mirroring);
+        this.emulator = new Emulator(createCartridge(romBytes));
+        this.attachInput();
+        if (this.audio) {
+            // Keep the running AudioContext; just follow the new APU instance.
+            this.audio.setSource(this.emulator.getNes().getApu());
+        }
     }
 
-    private runFrame() {
+    // NTSC NES runs at ~60.0988 fps. Pace emulation to wall-clock time so the
+    // game speed (and scroll smoothness) is independent of the display's rAF
+    // rate (60Hz, 120Hz ProMotion, etc.).
+    private static readonly FRAME_MS = 1000 / 60.0988;
+    private lastTimestamp: number | null = null;
+    private frameAccumulator = 0;
+
+    private runFrame(timestamp?: number) {
         if (!this.running) return;
-        this.emulator.stepFrame();
+        if (timestamp === undefined || this.lastTimestamp === null) {
+            // First tick (or manual call): run exactly one frame.
+            this.emulator.stepFrame();
+            this.frameAccumulator = 0;
+        } else {
+            // Cap catch-up debt so background-tab throttling can't spiral.
+            this.frameAccumulator += Math.min(timestamp - this.lastTimestamp, 100);
+            let steps = 0;
+            while (this.frameAccumulator >= NesEmulator.FRAME_MS && steps < 3) {
+                this.emulator.stepFrame();
+                this.frameAccumulator -= NesEmulator.FRAME_MS;
+                steps++;
+            }
+            if (steps === 3) this.frameAccumulator = 0; // drop backlog
+        }
+        this.lastTimestamp = timestamp ?? null;
         this.renderFrame();
-        this.animationFrameId = requestAnimationFrame(() => this.runFrame());
+        this.animationFrameId = requestAnimationFrame((t) => this.runFrame(t));
     }
 
     private renderFrame() {
-        const ppu = (this.emulator as any).bus.getPpu();
-        const imageData = ppu.renderFrame();
-        if (imageData) {
-          //  console.log('Applying ImageData to canvas');
-            this.ctx.putImageData(imageData, 0, 0);
+        const buffer = this.emulator.getNes().getPpu().getFrameBuffer();
+        if (buffer) {
+            this.imageData.data.set(buffer);
+            this.ctx.putImageData(this.imageData, 0, 0);
         } else {
-         //   console.log('No ImageData to render, clearing canvas');
             this.ctx.fillStyle = 'black';
             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         }
     }
+
+    /* ===== BEGIN input-agent section (keyboard/gamepad wiring) =====
+     * input-agent may replace the body of attachInput() and add imports from
+     * src/hardware/input/**. Everything else in this file is integrator-owned.
+     */
+    private inputController: StandardController | null = null;
+    private inputMux: InputMux | null = null;
+    private keyboardAdapter: KeyboardAdapter | null = null;
+    private gamepadAdapter: GamepadAdapter | null = null;
+
+    public attachInput() {
+        // One controller persists across ROM reloads; each new Nes instance
+        // gets it re-registered on port 1 ($4016).
+        if (!this.inputController) {
+            this.inputController = new StandardController();
+            this.inputMux = new InputMux(this.inputController);
+            this.keyboardAdapter = new KeyboardAdapter(this.inputMux, window);
+            this.gamepadAdapter = new GamepadAdapter(this.inputMux);
+            const pollGamepad = () => {
+                this.gamepadAdapter!.update();
+                requestAnimationFrame(pollGamepad);
+            };
+            requestAnimationFrame(pollGamepad);
+        }
+        this.emulator.getNes().setController(0, this.inputController);
+    }
+    /* ===== END input-agent section ===== */
 }
 
 async function main() {
-    const { prgRom, chrRom, mirroring } = await loadRom('game/nestest.nes');
-    const emulator = new NesEmulator(prgRom, chrRom, mirroring, 'nes-screen');
+    const romBytes = await fetchRomBytes('game/smb.nes');
+    const emulator = new NesEmulator(romBytes, 'nes-screen');
 
-    // Setup controls
     document.getElementById('start')!.addEventListener('click', () => emulator.start());
     document.getElementById('stop')!.addEventListener('click', () => emulator.stop());
     document.getElementById('step-frame')!.addEventListener('click', () => emulator.stepFrame());
 
-    // File input for other ROMs
     document.getElementById('rom-input')!.addEventListener('change', async (event) => {
         const input = event.target as HTMLInputElement;
         if (input.files && input.files[0]) {
-            const file = input.files[0];
-            const buffer = await file.arrayBuffer();
-            const { prgRom, chrRom, mirroring } = await loadRom(URL.createObjectURL(file));
-            emulator.loadNewRom(prgRom, chrRom, mirroring);
+            const romBytes = new Uint8Array(await input.files[0].arrayBuffer());
+            emulator.loadNewRom(romBytes);
         }
     });
+
+    emulator.start();
 }
 
 main().catch(console.error);

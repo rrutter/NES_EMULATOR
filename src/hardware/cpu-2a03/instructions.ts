@@ -5,7 +5,7 @@ import { Logger } from "../../util/logger";
 const logger = new Logger("INS", 0); // Module-level logger with INS prefix, default log level 0
 
 export function getInstructionExecutor(cpu: Cpu, instruction: string): () => void {
-    logger.log(1, `Mapping instruction: ${instruction}`);
+    logger.log(1, () => `Mapping instruction: ${instruction}`);
     const instructionMap: { [key: string]: () => void } = {
         ADC: () => cpu.addWithCarry(),
         SBC: () => cpu.subtractWithCarry(),
@@ -69,6 +69,7 @@ export function getInstructionExecutor(cpu: Cpu, instruction: string): () => voi
         DCP: () => cpu.decrementAndCompare(),
         ISC: () => cpu.incrementAndSubtract(),
         SLO: () => cpu.shiftLeftOr(),
+        SRE: () => cpu.shiftRightEor(),
         RLA: () => cpu.rotateLeftAnd(),
         RRA: () => cpu.rotateRightAdd(),
         ARR: () => cpu.andRotateRight(),
@@ -87,9 +88,9 @@ export function getInstructionExecutor(cpu: Cpu, instruction: string): () => voi
 
     const fn = instructionMap[instruction];
     if (!fn) {
-        logger.log(1, `Invalid instruction: ${instruction}`);
-        return () => logger.log(1, `Attempted to execute invalid instruction: ${instruction}`);
+        logger.log(1, () => `Invalid instruction: ${instruction}`);
+        return () => logger.log(1, () => `Attempted to execute invalid instruction: ${instruction}`);
     }
-    logger.log(3, `Mapped ${instruction} to CPU method`);
+    logger.log(3, () => `Mapped ${instruction} to CPU method`);
     return fn;
 }
