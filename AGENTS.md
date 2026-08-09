@@ -110,6 +110,26 @@ section), `src/util/**`, `src/interfaces/memory-bus.ts`, `src/interfaces/control
 `test/run.js`, `test/nestest.ts`, `test/smoke.ts`, `test/play-smb.ts`,
 `build.js`, `package.json`, this file.
 
+## Known issues
+
+- **SMB clouds / coin blocks flicker during scrolling (OPEN, user-visible).**
+  Investigation state (2026-08-09):
+  - PPU core exonerated by oracle: frame output is numerically identical to
+    jsnes given identical inputs; sprite-0 hit is stable at scanline 30/dot 91
+    every frame during forced scrolling (see `test/ppu-split.ts`); no jumpy
+    frames in 132 scrolling frame-pairs.
+  - Frame pacing was fixed (wall-clock 60.0988 fps in `index.ts`) — improved
+    smoothness but the user reports the flicker persists, so the root cause is
+    still open.
+  - Remaining suspects for next pass: (a) the split *write* dots drift ±20 dots
+    frame-to-frame (jsnes is scanline-granular and cannot model this, so the
+    oracle parity argument has a hole here — our dot-accurate timing may expose
+    a real mid-frame-write race that jsnes hides); (b) the browser presentation
+    path (`putImageData` vs rAF cadence, canvas scaling); (c) a subtle PPU
+    pipeline-depth detail in sprite-0 hit x-position as fine-x changes.
+  - Diagnostics available: `node test/run.js ppu-split`, `test/ref/` jsnes
+    oracle scripts.
+
 ## Rules
 
 1. **Read this file first.** Then read the files you own and the contracts you touch.
