@@ -16,7 +16,7 @@ export class Cpu {
     private cycles: number = 0; // Cycle counter
     addrResult: { address: number; pageCrossed: boolean } = { address: 0, pageCrossed: false }; // Public for addressing.ts
     public memory: MemoryAccess;
-    private opcodes: { [key: number]: { exec: () => void; mode: () => void; bytes: number; cycles: number } } = {};
+    private opcodes: { [key: number]: { exec: () => void; mode: () => void; bytes: number; cycles: number; pageCross: boolean } } = {};
     private logger: Logger;
 
     constructor(bus: MemoryBus) {
@@ -33,7 +33,7 @@ export class Cpu {
     private initializeOpcodes() {
         for (const [opcodeStr, data] of Object.entries(opcodesData.opcodes as { [key: string]: Opcode })) {
             const opcode = parseInt(opcodeStr, 16);
-            const { instruction, mode, bytes, cycles } = data;
+            const { instruction, mode, bytes, cycles, pageCross } = data;
 
             const execFn = getInstructionExecutor(this, instruction);
             const modeFn = getAddressingMode(this, mode);
@@ -53,6 +53,7 @@ export class Cpu {
                 },
                 bytes,
                 cycles,
+                pageCross: pageCross === true,
             };
             this.logger.log(3, `Initialized opcode 0x${padHex(opcode, 2)}: ${instruction}, mode=${mode}, bytes=${bytes}, cycles=${cycles}`);
         }
@@ -159,7 +160,6 @@ export class Cpu {
         this.setFlag(Flag.Carry, sum > 0xFF);
         this.setFlag(Flag.Overflow, overflow);
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `ADC result: A=0x${padHex(this.A, 2)}, cycles=${this.cycles}`);
     }
 
@@ -175,7 +175,6 @@ export class Cpu {
         this.setFlag(Flag.Carry, result >= 0);
         this.setFlag(Flag.Overflow, overflow);
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `SBC result: A=0x${padHex(this.A, 2)}, cycles=${this.cycles}`);
     }
 
@@ -365,7 +364,6 @@ export class Cpu {
         const result = this.A - value;
         this.setFlag(Flag.Carry, this.A >= value);
         this.updateZN(result & 0xFF);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `DCP: A=0x${padHex(this.A, 2)}, result=0x${padHex(result & 0xFF, 2)}, cycles=${this.cycles}`);
     }
 
@@ -383,7 +381,6 @@ export class Cpu {
         this.setFlag(Flag.Carry, result >= 0);
         this.setFlag(Flag.Overflow, overflow);
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `ISB: A=0x${padHex(oldA, 2)} -> 0x${padHex(this.A, 2)}, cycles=${this.cycles}`);
     }
 
@@ -396,7 +393,6 @@ export class Cpu {
         this.memory.write(addr, value);
         this.A |= value;
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `SLO: A=0x${padHex(this.A, 2)}, memory=0x${padHex(value, 2)}, cycles=${this.cycles}`);
     }
 
@@ -410,7 +406,6 @@ export class Cpu {
         this.memory.write(addr, value);
         this.A &= value;
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `RLA: A=0x${padHex(this.A, 2)}, memory=0x${padHex(value, 2)}, cycles=${this.cycles}`);
     }
 
@@ -430,16 +425,32 @@ export class Cpu {
         this.setFlag(Flag.Carry, sum > 0xFF);
         this.setFlag(Flag.Overflow, overflow);
         this.updateZN(this.A);
-        this.cycles += this.addrResult.pageCrossed ? 1 : 0;
         this.logger.log(2, `RRA: A=0x${padHex(oldA, 2)} -> 0x${padHex(this.A, 2)}, memory=0x${padHex(value, 2)}, cycles=${this.cycles}`);
+    }
+
+    /** SRE: LSR memory, then EOR with A. */
+    public shiftRightEor() {
+        const addr = this.addrResult.address;
+        let value = this.memory.read(addr);
+        this.logger.log(3, `SRE: addr=0x${padHex(addr, 4)}, value=0x${padHex(value, 2)}`);
+        this.setFlag(Flag.Carry, (value & 0x01) !== 0);
+        value = (value >> 1) & 0xFF;
+        this.memory.write(addr, value);
+        this.A = (this.A ^ value) & 0xFF;
+        this.updateZN(this.A);
+        this.logger.log(2, `SRE: A=0x${padHex(this.A, 2)}, memory=0x${padHex(value, 2)}, cycles=${this.cycles}`);
     }
 
     public andRotateRight() {
         const value = this.memory.read(this.addrResult.address);
         this.logger.log(3, `ARR: addr=0x${padHex(this.addrResult.address, 4)}, value=0x${padHex(value, 2)}`);
-        this.A &= value;
-        this.setFlag(Flag.Carry, (this.A & 0x01) !== 0);
-        this.A = (this.A >> 1) | (this.getFlag(Flag.Carry) ? 0x80 : 0);
+        const carryIn = this.getFlag(Flag.Carry) ? 0x80 : 0;
+        this.A = (((this.A & value) >> 1) | carryIn) & 0xFF;
+        // Binary (non-decimal) ARR flag behavior: C = bit6, V = bit6 XOR bit5
+        const bit6 = (this.A >> 6) & 1;
+        const bit5 = (this.A >> 5) & 1;
+        this.setFlag(Flag.Carry, bit6 === 1);
+        this.setFlag(Flag.Overflow, (bit6 ^ bit5) === 1);
         this.updateZN(this.A);
         this.logger.log(2, `ARR: A=0x${padHex(this.A, 2)}`);
     }
@@ -578,7 +589,9 @@ export class Cpu {
         this.logger.log(1, `Step: opcode=0x${padHex(opcode, 2)} at PC=0x${padHex(startPC, 4)}, cycles=${this.cycles}`);
         inst.mode();
         inst.exec();
-        const usedCycles = inst.cycles + (this.addrResult.pageCrossed ? 1 : 0);
+        // +1 cycle on page cross ONLY for the read instructions flagged in
+        // opcodes.json. Stores and read-modify-write ops never take it.
+        const usedCycles = inst.cycles + (inst.pageCross && this.addrResult.pageCrossed ? 1 : 0);
         this.cycles += usedCycles;
         this.logger.log(2, `Step completed: cycles used=${usedCycles}, total cycles=${this.cycles}, state=${this.toString()}`);
         return usedCycles;

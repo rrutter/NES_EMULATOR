@@ -69,6 +69,7 @@ export function getInstructionExecutor(cpu: Cpu, instruction: string): () => voi
         DCP: () => cpu.decrementAndCompare(),
         ISC: () => cpu.incrementAndSubtract(),
         SLO: () => cpu.shiftLeftOr(),
+        SRE: () => cpu.shiftRightEor(),
         RLA: () => cpu.rotateLeftAnd(),
         RRA: () => cpu.rotateRightAdd(),
         ARR: () => cpu.andRotateRight(),
