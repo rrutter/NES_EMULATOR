@@ -7,7 +7,7 @@
  *   2. Reads return 1 after the 8 buttons (open bus)
  *   3. Strobe held high continuously re-latches live button state
  *   4. 1->0 strobe transition latches once; later button changes don't leak in
- *   5. NullController sanity (always reads 1, strobe ignored)
+ *   5. NullController sanity (always reads 0 (disconnected port), strobe ignored)
  */
 import { Button, NullController } from '../src/interfaces/controller';
 import { StandardController } from '../src/hardware/input/standard-controller';
@@ -94,7 +94,7 @@ function main(): void {
     const nc = new NullController();
     nc.writeStrobe(1);
     nc.writeStrobe(0);
-    check('NullController always reads 1', nc.read() === 1 && nc.read() === 1);
+    check('NullController always reads 0 (disconnected port)', nc.read() === 0 && nc.read() === 0);
 
     // 6. InputMux merges sources without clobbering
     console.log('input: InputMux');

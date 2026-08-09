@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "bbd3df7e",
+  "mode": "parallel",
+  "source": "foreground",
+  "cwd": "/Users/rrutter81/AI/nes-emu/project",
+  "createdAt": 1786290568233,
+  "updatedAt": 1786291140139,
+  "groups": [
+    {
+      "stepIndex": 0,
+      "baseCommit": "25e9d1fdb5034f676a7615f9263237c5d22322b5",
+      "repoRoot": "/Users/rrutter81/AI/nes-emu/project",
+      "children": [
+        {
+          "index": 0,
+          "taskIndex": 0,
+          "agent": "worker",
+          "status": "completed",
+          "summary": "Mission complete. Summary of what was done:\n\n## cpu-agent final report\n\n**Result: `nestest: all 8991 golden-log lines matched`** (baseline was 4370/8991). Branch `pi-parallel-bbd3df7e-0`, commit `23d68d7`.\n\n### Bugs found & fixed\n1. **Cycle accounting (the line-4371 drift):** `step()` added +1 on page-cross for *every* opcode — including stores and read-modify-write ops which never take it — and ADC/SBC/DCP/ISC/SLO/RLA/RRA *also* added it inside their executors (double-count). Now a `pageCross` flag in `opcodes.json` marks exactly the read-type opcodes that take the penalty, applied once in `step()`.\n2. **7 opcodes mislabeled:** 0x43/47/4F/53/57/5B/5F were labeled `SLO` but are **SRE** (LSR+EOR). Fixed in JSON + added `shiftRightEor()` + executor mapping.\n3. **Missing 0xAB** (LAX immediate) added.\n4. **ARR** fixed to standard binary behavior (C = bit6, V = bit6⊕bit5).\n5. Verified all 256 base cycle counts against the canonical 6502 table programmatically — all others were already correct, including branch +1/+2 handling, JMP-indirect page-boundary bug, and interrupt push semantics (B clear, bit5 set, 7 cycles).\n\n### Cross-component notes for the integrator\n- **Worktree collision:** my run shared worktree `bbd3df7e-0` with ppu-agent for a while (their WIP appeared in my tree, a git stash of mine was consumed by their git activity). My commit landed cleanly on `pi-parallel-bbd3df7e-0` anyway. Cartridge-agent's worktree was already reaped (commit `a90c3db` on `pi-parallel-89da299f-0`); ppu-agent is now active in `fce0a8c6-0`, apu-agent in `0821d203-0`. Parent: merge branches, don't trust worktree paths.\n- Pre-existing `tsc --noEmit` error in integrator-owned `src/index.ts:66` (`new ImageData(buffer, 256, 240)` — TS 5.5 `ImageDataArray` typing). esbuild build is unaffected.",
+          "outputPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/bbd3df7e_worker_0_output.md",
+          "sessionPath": "/Users/rrutter81/.pi/agent/sessions/--Users-rrutter81-AI-nes-emu--/2026-08-09T15-49-28-132Z_019fe736-fbc4-72e6-b184-10d6da8eae44.jsonl",
+          "patch": {
+            "path": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/worktree-diffs/bbd3df7e/task-0-worker.patch",
+            "branch": "pi-parallel-bbd3df7e-0",
+            "changed": true,
+            "diffStat": "src/data/opcodes.json                 | 1826 ++++++++++++++++++++++++++++-----\n src/hardware/cpu-2a03/cpu.ts          |   39 +-\n src/hardware/cpu-2a03/instructions.ts |    1 +\n src/interfaces/op-code.ts             |    2 +\n 4 files changed, 1598 insertions(+), 270 deletions(-)",
+            "filesChanged": 4,
+            "insertions": 1598,
+            "deletions": 270
+          }
+        }
+      ],
+      "cleanup": {
+        "state": "complete",
+        "tasks": [
+          {
+            "index": 0,
+            "path": "/var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-bbd3df7e-0",
+            "branch": "pi-parallel-bbd3df7e-0",
+            "worktreeRemoved": true,
+            "branchRemoved": true
+          }
+        ],
+        "pruned": true
+      }
+    }
+  ]
+}

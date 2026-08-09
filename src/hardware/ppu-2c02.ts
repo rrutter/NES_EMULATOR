@@ -222,7 +222,7 @@ export class Ppu2C02 {
                 this.scanline = -1;
                 this.frame++;
                 this.oddFrame = !this.oddFrame;
-                this.logger.log(2, `Frame ${this.frame} complete`);
+                this.logger.log(2, () => `Frame ${this.frame} complete`);
             }
         }
     }
@@ -537,7 +537,7 @@ export class Ppu2C02 {
     private checkNmi(): void {
         const line = (this.status & 0x80) !== 0 && (this.ctrl & 0x80) !== 0;
         if (line && !this.nmiLine) {
-            this.logger.log(2, `NMI at frame ${this.frame}, scanline ${this.scanline}`);
+            this.logger.log(2, () => `NMI at frame ${this.frame}, scanline ${this.scanline}`);
             this.onNmi();
         }
         this.nmiLine = line;

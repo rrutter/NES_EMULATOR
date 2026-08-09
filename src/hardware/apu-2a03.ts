@@ -657,7 +657,7 @@ export class Apu2A03 {
         const line = this.frameIrq || this.dmc.irqFlag;
         if (line !== this.irqLine) {
             this.irqLine = line;
-            this.logger.log(2, `IRQ line ${line ? 'asserted' : 'cleared'}`);
+            this.logger.log(2, () => `IRQ line ${line ? 'asserted' : 'cleared'}`);
             if (this.irqCallback) this.irqCallback(line);
         }
     }

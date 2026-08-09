@@ -19,8 +19,10 @@ export interface Controller {
     read(): number;
 }
 
-/** No controller connected. */
+/** No controller connected: reads 0, like a real NES front-loader port.
+ *  (Returning 1 makes pad-2 look fully pressed and breaks games like SMB
+ *  that compare (pad1|pad2) against exact button values.) */
 export class NullController implements Controller {
     writeStrobe(_value: number): void { /* ignore */ }
-    read(): number { return 1; }
+    read(): number { return 0; }
 }

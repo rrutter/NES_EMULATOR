@@ -1,0 +1,206 @@
+{
+  "runId": "bbd3df7e",
+  "agent": "worker",
+  "task": "[Read from: /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-bbd3df7e-0/context.md, /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-bbd3df7e-0/plan.md]\n\nYou are a delegated subagent running from a fork of the parent session. Treat the inherited conversation as reference-only context, not a live thread to continue. Do not continue or answer prior messages as if they are waiting for a reply. Your sole job is to execute the task below and return a focused result for that task using your tools.\n\nTask:\nYou are cpu-agent on a TypeScript NES emulator. FIRST read AGENTS.md in the repo root — it defines your file ownership and the CPU contract. Then read your owned files: src/hardware/cpu-2a03/**, src/data/opcodes.json, src/interfaces/op-code.ts, and the harness test/nestest.ts + test/fixtures/nestest.log.\n\nMission: make the CPU (2A03 / 6502 without decimal mode) exact.\n1. Run `npm install`, then `npm run test:nestest` to see the baseline (currently matches 4370/8991 golden lines; first failure is a 1-cycle drift at golden line 4371, a BEQ — likely branch/page-cross cycle accounting).\n2. Fix cycle accuracy: page-cross penalties only on the addressing modes/instructions that take them, +1 on taken branches, +2 on taken branch to a new page. Fix any flag bugs (ADC/SBC overflow, carry; CMP family; shifts/rotates through carry; BIT flags; stack push/pull semantics of SR: B and bit5 handling for BRK/PHP vs IRQ/NMI pushes; PLP/RTI restoring correctly with bit5 always set and B cleared in the register).\n3. Implement the unofficial opcodes the golden log tests (NOP variants incl. immediate/multi-byte NOPs with correct cycles, LAX, SAX, DCP, ISC/ISB, SLO, RLA, SRE, RRA) so the FULL 8991-line nestest golden log matches, including CYC column. Note nestest also exercises things like JMP indirect page-boundary bug — implement the 6502 hardware bug.\n4. Keep the public contract exactly: step():number, triggerNMI(), triggerIRQ(), stall(n), getCycles(), reset(), public A X Y SP PC SR. Interrupt handling: NMI/IRQ push PC and SR with B clear, set I, 7 cycles. NMI must not fire mid-instruction (it's invoked between instructions by the PPU callback — that is fine).\n5. Verify: `npm run test:nestest` must print \"all 8991 golden-log lines matched\". Also `npm run build` and `npm run test:smoke` must pass and not regress (smoke currently: frames=120 distinctColors=9).\n6. Commit on your branch. Final report: test outputs, what was fixed, any cross-component needs. Do NOT touch files owned by other agents (nes.ts, emulator.ts, index.ts, ppu, apu, game/, input, test/nestest.ts, test/smoke.ts, AGENTS.md, package.json). Do not leave the project directory.",
+  "exitCode": 0,
+  "usage": {
+    "input": 199697,
+    "output": 27689,
+    "cacheRead": 1704238,
+    "cacheWrite": 0,
+    "cost": 0,
+    "turns": 27
+  },
+  "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+  "attemptedModels": [
+    "fireworks/accounts/fireworks/models/kimi-k3:high"
+  ],
+  "modelAttempts": [
+    {
+      "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+      "success": true,
+      "exitCode": 0,
+      "usage": {
+        "input": 199697,
+        "output": 27689,
+        "cacheRead": 1704238,
+        "cacheWrite": 0,
+        "cost": 0,
+        "turns": 27
+      }
+    }
+  ],
+  "durationMs": 569726,
+  "toolCount": 29,
+  "launchContractDigest": "2a633b785e806b7c846574533276dbb048cc0ec59023ad54934d7a7dd37c72fc",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "configured": [],
+    "effective": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "effective": 0
+    }
+  },
+  "acceptance": {
+    "status": "checked",
+    "evidenceStatus": "checked",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "write-capable worker/task"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "write-capable worker/task"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "passed",
+        "message": "Required criterion 'criterion-1' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "passed",
+        "message": "changed-files evidence present."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "not-applicable",
+        "message": "tests-added evidence explicitly reported as not applicable."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "CPU made exact within owned files only (cpu-2a03/**, opcodes.json, op-code.ts). npm run test:nestest prints 'all 8991 golden-log lines matched' (baseline: 4370/8991); build and smoke test pass with identical framebuffer hash (no regression)."
+        }
+      ],
+      "changedFiles": [
+        "src/hardware/cpu-2a03/cpu.ts",
+        "src/hardware/cpu-2a03/instructions.ts",
+        "src/data/opcodes.json",
+        "src/interfaces/op-code.ts"
+      ],
+      "testsAddedOrUpdated": [],
+      "commandsRun": [
+        {
+          "command": "npm run test:nestest",
+          "result": "passed",
+          "summary": "all 8991/8991 golden-log lines matched (baseline 4370)"
+        },
+        {
+          "command": "npm run build",
+          "result": "passed",
+          "summary": "esbuild bundle succeeded"
+        },
+        {
+          "command": "npm run test:smoke",
+          "result": "passed",
+          "summary": "smb.nes frames=120 distinctColors=9 fbHash=5bc67098 (identical to baseline, no regression)"
+        },
+        {
+          "command": "npx tsc --noEmit",
+          "result": "failed",
+          "summary": "one pre-existing error in integrator-owned src/index.ts:66 (ImageData typing), identical at baseline; none of my files affected"
+        }
+      ],
+      "validationOutput": [
+        "nestest: all 8991 golden-log lines matched.",
+        "smoke: smb.nes frames=120 cpuCycles=3951271 distinctColors=9 fbHash=5bc67098 — PASS",
+        "git show --stat HEAD: exactly the 4 owned files changed, committed as 23d68d7 on pi-parallel-bbd3df7e-0, working tree clean"
+      ],
+      "residualRisks": [
+        "KIL/JAM opcodes (0x02 etc.) are mapped to 1-byte NOPs rather than halting the CPU — pragmatic for games, not hardware-exact",
+        "OAM DMA odd-cycle stall is 513 always (not 513/514) — owned by nes.ts/integrator, noted for completeness",
+        "Pre-existing tsc type error in src/index.ts:66 (not my file; esbuild unaffected)"
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "Fixed page-cross cycle accounting (was unconditional + double-added in 7 executors), corrected 7 opcodes mislabeled SLO->SRE with new executor, added LAX 0xAB, fixed ARR flags, added Opcode.pageCross; verified all 256 cycle counts canonically.",
+      "reviewFindings": [
+        "no blockers"
+      ],
+      "manualNotes": "Worktree collision observed: my run initially shared pi-worktree-bbd3df7e-0 with ppu-agent (their WIP and git commands raced with mine; one of my stashes was consumed by their activity). I re-applied and committed immediately: final state verified clean. Merge branches pi-parallel-* by name; cartridge-agent already finished (commit a90c3db on pi-parallel-89da299f-0, worktree deleted), ppu-agent active in fce0a8c6-0, apu-agent in 0821d203-0."
+    }
+  },
+  "effects": {
+    "fileMutation": {
+      "status": "observed",
+      "expected": true,
+      "attempted": true
+    }
+  },
+  "transcriptPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/bbd3df7e_worker_0_transcript.jsonl",
+  "timestamp": 1786291138221
+}

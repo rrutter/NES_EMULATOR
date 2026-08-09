@@ -5,6 +5,7 @@ import { StandardController } from './hardware/input/standard-controller';
 import { InputMux } from './hardware/input/input-mux';
 import { KeyboardAdapter } from './hardware/input/keyboard';
 import { GamepadAdapter } from './hardware/input/gamepad';
+import { ApuAudioPlayer } from './audio/audio-player';
 
 // Integration-owned browser entry point — see AGENTS.md.
 
@@ -19,6 +20,8 @@ class NesEmulator {
     private ctx: CanvasRenderingContext2D;
     private running: boolean = false;
     private animationFrameId: number | null = null;
+    private audio: ApuAudioPlayer | null = null;
+    private imageData: ImageData = new ImageData(256, 240);
 
     constructor(romBytes: Uint8Array, canvasId: string) {
         this.emulator = new Emulator(createCartridge(romBytes));
@@ -33,6 +36,11 @@ class NesEmulator {
     }
 
     start() {
+        // AudioContext requires a user gesture; start() is always called from one.
+        if (!this.audio) {
+            this.audio = new ApuAudioPlayer(this.emulator.getNes().getApu());
+        }
+        this.audio.start();
         if (!this.running) {
             this.running = true;
             this.runFrame();
@@ -56,6 +64,7 @@ class NesEmulator {
         this.stop();
         this.emulator = new Emulator(createCartridge(romBytes));
         this.attachInput();
+        this.audio = null; // re-created on next start() against the new APU
     }
 
     private runFrame() {
@@ -68,7 +77,8 @@ class NesEmulator {
     private renderFrame() {
         const buffer = this.emulator.getNes().getPpu().getFrameBuffer();
         if (buffer) {
-            this.ctx.putImageData(new ImageData(buffer, 256, 240), 0, 0);
+            this.imageData.data.set(buffer);
+            this.ctx.putImageData(this.imageData, 0, 0);
         } else {
             this.ctx.fillStyle = 'black';
             this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);

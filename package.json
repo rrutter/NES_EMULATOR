@@ -6,10 +6,11 @@
   "scripts": {
     "build": "node build.js",
     "start": "npx serve dist",
-    "test": "npm run test:nestest && npm run test:smoke",
+    "test": "npm run test:nestest && npm run test:smoke && npm run test:unit && node test/run.js play-smb",
     "test:nestest": "node test/run.js nestest",
     "test:smoke": "node test/run.js smoke",
-    "test:unit": "node test/run.js mappers && node test/run.js input"
+    "test:play": "node test/run.js play-smb",
+    "test:unit": "node test/run.js mappers && node test/run.js input && node test/run.js apu && node test/run.js ppu"
   },
   "devDependencies": {
     "esbuild": "^0.25.9",

@@ -1,0 +1,474 @@
+diff --git a/src/hardware/input/gamepad.ts b/src/hardware/input/gamepad.ts
+new file mode 100644
+index 0000000..a9e4b38
+--- /dev/null
++++ b/src/hardware/input/gamepad.ts
+@@ -0,0 +1,72 @@
++import { Button } from '../../interfaces/controller';
++
++/** Gamepad-side sink: accepts a full 8-bit button mask each frame. */
++export interface GamepadMaskSink {
++    setGamepadMask(mask: number): void;
++}
++
++/**
++ * Gamepad API adapter. Poll with update() once per rendered frame.
++ *
++ * Standard-mapping pad layout (https://w3c.github.io/gamepad/#remapping):
++ *   buttons[0]  (cross / A)      -> A
++ *   buttons[1]  (circle / B)     -> B
++ *   buttons[8]  (share/select)   -> Select
++ *   buttons[9]  (start)          -> Start
++ *   buttons[12..15] (d-pad)      -> Up/Down/Left/Right
++ *   axes[0]/axes[1] (left stick) -> d-pad (with dead zone)
++ *
++ * Browser-only module; imported solely by src/index.ts.
++ */
++export class GamepadAdapter {
++    private sink: GamepadMaskSink;
++    private padIndex: number | null = null;
++    private deadZone = 0.4;
++
++    constructor(sink: GamepadMaskSink) {
++        this.sink = sink;
++    }
++
++    private findPad(): Gamepad | null {
++        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
++            return null;
++        }
++        const pads = navigator.getGamepads();
++        if (this.padIndex !== null) {
++            const p = pads[this.padIndex];
++            if (p && p.connected) return p;
++            this.padIndex = null;
++        }
++        for (const p of pads) {
++            if (p && p.connected) {
++                this.padIndex = p.index;
++                return p;
++            }
++        }
++        return null;
++    }
++
++    /** Poll the first connected gamepad and push its state to the sink. */
++    update(): void {
++        const pad = this.findPad();
++        if (!pad) {
++            this.sink.setGamepadMask(0);
++            return;
++        }
++        const b = (i: number) => !!(pad.buttons[i] && pad.buttons[i].pressed);
++        const axisX = pad.axes[0] || 0;
++        const axisY = pad.axes[1] || 0;
++
++        let mask = 0;
++        const set = (button: Button, pressed: boolean) => { if (pressed) mask |= 1 << button; };
++        set(Button.A, b(0));
++        set(Button.B, b(1));
++        set(Button.Select, b(8));
++        set(Button.Start, b(9));
++        set(Button.Up, b(12) || axisY < -this.deadZone);
++        set(Button.Down, b(13) || axisY > this.deadZone);
++        set(Button.Left, b(14) || axisX < -this.deadZone);
++        set(Button.Right, b(15) || axisX > this.deadZone);
++        this.sink.setGamepadMask(mask);
++    }
++}
+diff --git a/src/hardware/input/input-mux.ts b/src/hardware/input/input-mux.ts
+new file mode 100644
+index 0000000..f281f03
+--- /dev/null
++++ b/src/hardware/input/input-mux.ts
+@@ -0,0 +1,47 @@
++import { Button } from '../../interfaces/controller';
++import { StandardController } from './standard-controller';
++
++/**
++ * Anything a button source (keyboard, gamepad, tests) can write to.
++ * StandardController satisfies this structurally, so a mux is optional.
++ */
++export interface ButtonSink {
++    setButton(button: Button, pressed: boolean): void;
++}
++
++/**
++ * Merges multiple input sources (keyboard + gamepad) onto one
++ * StandardController without them clobbering each other: each source owns a
++ * private mask, and the OR of all masks is applied to the controller.
++ */
++export class InputMux implements ButtonSink {
++    private controller: StandardController;
++    private keyboardMask: number = 0;
++    private gamepadMask: number = 0;
++
++    constructor(controller: StandardController) {
++        this.controller = controller;
++    }
++
++    /** Keyboard source entry point (per-button). */
++    setButton(button: Button, pressed: boolean): void {
++        const bit = 1 << (button & 0x07);
++        this.keyboardMask = pressed ? (this.keyboardMask | bit) : (this.keyboardMask & ~bit);
++        this.apply();
++    }
++
++    releaseKeyboard(): void {
++        this.keyboardMask = 0;
++        this.apply();
++    }
++
++    /** Gamepad source entry point (whole mask, bit 0 = A ... bit 7 = Right). */
++    setGamepadMask(mask: number): void {
++        this.gamepadMask = mask & 0xFF;
++        this.apply();
++    }
++
++    private apply(): void {
++        this.controller.setButtonMask(this.keyboardMask | this.gamepadMask);
++    }
++}
+diff --git a/src/hardware/input/keyboard.ts b/src/hardware/input/keyboard.ts
+new file mode 100644
+index 0000000..14e3257
+--- /dev/null
++++ b/src/hardware/input/keyboard.ts
+@@ -0,0 +1,88 @@
++import { Button } from '../../interfaces/controller';
++import { ButtonSink } from './input-mux';
++
++/**
++ * Binds keyboard input to a StandardController.
++ *
++ * Default mapping (KeyboardEvent.code, layout-independent):
++ *   Arrow keys  -> D-pad
++ *   KeyX        -> A
++ *   KeyZ        -> B
++ *   Enter       -> Start
++ *   Shift (R/L) -> Select
++ *
++ * Handled keys are preventDefault()'d so arrows/space don't scroll the page.
++ * DOM types are used here on purpose: this module is only imported by the
++ * browser entry point (src/index.ts), never by headless tests.
++ */
++export type KeyMap = { [code: string]: Button };
++
++export const DEFAULT_KEY_MAP: KeyMap = {
++    ArrowUp: Button.Up,
++    ArrowDown: Button.Down,
++    ArrowLeft: Button.Left,
++    ArrowRight: Button.Right,
++    KeyX: Button.A,
++    KeyZ: Button.B,
++    Enter: Button.Start,
++    ShiftRight: Button.Select,
++    ShiftLeft: Button.Select,
++};
++
++type EventTargetLike = {
++    addEventListener(type: string, listener: (e: any) => void): void;
++    removeEventListener(type: string, listener: (e: any) => void): void;
++};
++
++export class KeyboardAdapter {
++    private sink: ButtonSink;
++    private target: EventTargetLike;
++    private keyMap: KeyMap;
++    private attached = false;
++
++    private onKeyDown = (e: KeyboardEvent) => this.handle(e, true);
++    private onKeyUp = (e: KeyboardEvent) => this.handle(e, false);
++    private onBlur = () => this.releaseAll();
++
++    constructor(sink: ButtonSink, target: Window | HTMLElement, keyMap: KeyMap = DEFAULT_KEY_MAP) {
++        this.sink = sink;
++        this.target = target as unknown as EventTargetLike;
++        this.keyMap = keyMap;
++        this.attach();
++    }
++
++    private handle(e: KeyboardEvent, pressed: boolean): void {
++        const button = this.keyMap[e.code];
++        if (button === undefined) return;
++        this.sink.setButton(button, pressed);
++        e.preventDefault();
++    }
++
++    /** Release every mapped button (e.g. when the window loses focus). */
++    releaseAll(): void {
++        const buttons = new Set<Button>(Object.values(this.keyMap));
++        for (const button of buttons) {
++            this.sink.setButton(button, false);
++        }
++    }
++
++    private attach(): void {
++        if (this.attached) return;
++        this.target.addEventListener('keydown', this.onKeyDown);
++        this.target.addEventListener('keyup', this.onKeyUp);
++        // Window-only event; guarded so an HTMLElement target still works.
++        if (typeof (this.target as any).addEventListener === 'function') {
++            this.target.addEventListener('blur', this.onBlur);
++        }
++        this.attached = true;
++    }
++
++    dispose(): void {
++        if (!this.attached) return;
++        this.target.removeEventListener('keydown', this.onKeyDown);
++        this.target.removeEventListener('keyup', this.onKeyUp);
++        this.target.removeEventListener('blur', this.onBlur);
++        this.releaseAll();
++        this.attached = false;
++    }
++}
+diff --git a/src/hardware/input/standard-controller.ts b/src/hardware/input/standard-controller.ts
+new file mode 100644
+index 0000000..3ff7042
+--- /dev/null
++++ b/src/hardware/input/standard-controller.ts
+@@ -0,0 +1,72 @@
++import { Button, Controller } from '../../interfaces/controller';
++
++/**
++ * Standard NES controller (NES-004): an 8-bit parallel-in/serial-out shift
++ * register exposed through $4016/$4017.
++ *
++ * Hardware behavior implemented:
++ *  - While the strobe bit ($4016 bit 0) is 1, the shift register is
++ *    continuously reloaded from the current button state, so reads always
++ *    return button A's state.
++ *  - On the 1->0 strobe transition, the current button state is latched once.
++ *  - Each read returns the LSB of the shift register (A first, then B,
++ *    Select, Start, Up, Down, Left, Right) and shifts right, shifting in 1s,
++ *    so reads after the 8 buttons return 1 (open-bus-style behavior).
++ *
++ * Headless-safe: no DOM or browser APIs. Input sources call setButton().
++ */
++export class StandardController implements Controller {
++    /** Current physical button state, indexed by Button. */
++    private buttons: boolean[] = new Array(8).fill(false);
++    /** Latched shift register. */
++    private shiftRegister: number = 0;
++    /** Current strobe line level (bit 0 of the last $4016 write). */
++    private strobe: number = 0;
++
++    setButton(button: Button, pressed: boolean): void {
++        this.buttons[button & 0x07] = pressed;
++    }
++
++    /** Set all buttons at once from a bitmask (bit 0 = A ... bit 7 = Right). */
++    setButtonMask(mask: number): void {
++        for (let i = 0; i < 8; i++) {
++            this.buttons[i] = (mask & (1 << i)) !== 0;
++        }
++    }
++
++    /** Current physical button state as a bitmask (bit 0 = A ... bit 7 = Right). */
++    getButtonMask(): number {
++        let mask = 0;
++        for (let i = 0; i < 8; i++) {
++            if (this.buttons[i]) mask |= 1 << i;
++        }
++        return mask;
++    }
++
++    private latch(): void {
++        this.shiftRegister = this.getButtonMask();
++    }
++
++    writeStrobe(value: number): void {
++        const bit = value & 0x01;
++        if (this.strobe === 1 && bit === 0) {
++            // Falling edge: latch current button state once.
++            this.latch();
++        }
++        this.strobe = bit;
++        if (this.strobe === 1) {
++            // Strobe held high: continuously reload from live button state.
++            this.latch();
++        }
++    }
++
++    read(): number {
++        if (this.strobe === 1) {
++            // Continuous reload: always report button A's live state.
++            this.latch();
++        }
++        const bit = this.shiftRegister & 0x01;
++        this.shiftRegister = (this.shiftRegister >> 1) | 0x80; // shift in 1s
++        return bit;
++    }
++}
+diff --git a/src/index.ts b/src/index.ts
+index f3fac52..20eed5e 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -1,5 +1,10 @@
+ import { Emulator } from './emulator';
+ import { createCartridge } from './game/cartridge';
++// input-agent imports (part of the marked input-agent section)
++import { StandardController } from './hardware/input/standard-controller';
++import { InputMux } from './hardware/input/input-mux';
++import { KeyboardAdapter } from './hardware/input/keyboard';
++import { GamepadAdapter } from './hardware/input/gamepad';
+ 
+ // Integration-owned browser entry point — see AGENTS.md.
+ 
+@@ -74,10 +79,26 @@ class NesEmulator {
+      * input-agent may replace the body of attachInput() and add imports from
+      * src/hardware/input/**. Everything else in this file is integrator-owned.
+      */
++    private inputController: StandardController | null = null;
++    private inputMux: InputMux | null = null;
++    private keyboardAdapter: KeyboardAdapter | null = null;
++    private gamepadAdapter: GamepadAdapter | null = null;
++
+     public attachInput() {
+-        // TODO(input-agent): create StandardController, register it via
+-        // this.emulator.getNes().setController(0, controller), and bind
+-        // keyboard (and optionally gamepad) events to it.
++        // One controller persists across ROM reloads; each new Nes instance
++        // gets it re-registered on port 1 ($4016).
++        if (!this.inputController) {
++            this.inputController = new StandardController();
++            this.inputMux = new InputMux(this.inputController);
++            this.keyboardAdapter = new KeyboardAdapter(this.inputMux, window);
++            this.gamepadAdapter = new GamepadAdapter(this.inputMux);
++            const pollGamepad = () => {
++                this.gamepadAdapter!.update();
++                requestAnimationFrame(pollGamepad);
++            };
++            requestAnimationFrame(pollGamepad);
++        }
++        this.emulator.getNes().setController(0, this.inputController);
+     }
+     /* ===== END input-agent section ===== */
+ }
+diff --git a/test/input.ts b/test/input.ts
+new file mode 100644
+index 0000000..7f505fa
+--- /dev/null
++++ b/test/input.ts
+@@ -0,0 +1,120 @@
++/**
++ * Headless input tests. Run via: node test/run.js input
++ *
++ * Proves StandardController's shift-register semantics against the contract
++ * in src/interfaces/controller.ts:
++ *   1. Serial shift order: A, B, Select, Start, Up, Down, Left, Right
++ *   2. Reads return 1 after the 8 buttons (open bus)
++ *   3. Strobe held high continuously re-latches live button state
++ *   4. 1->0 strobe transition latches once; later button changes don't leak in
++ *   5. NullController sanity (always reads 1, strobe ignored)
++ */
++import { Button, NullController } from '../src/interfaces/controller';
++import { StandardController } from '../src/hardware/input/standard-controller';
++import { InputMux } from '../src/hardware/input/input-mux';
++
++let failures = 0;
++
++function check(name: string, cond: boolean): void {
++    if (cond) {
++        console.log(`  ok: ${name}`);
++    } else {
++        console.error(`  FAIL: ${name}`);
++        failures++;
++    }
++}
++
++function readN(c: StandardController, n: number): number[] {
++    const bits: number[] = [];
++    for (let i = 0; i < n; i++) bits.push(c.read());
++    return bits;
++}
++
++/** Latch via strobe 1->0 and read all 8 buttons + a couple of extra bits. */
++function readAll(c: StandardController, extra = 2): number[] {
++    c.writeStrobe(1);
++    c.writeStrobe(0);
++    return readN(c, 8 + extra);
++}
++
++function main(): void {
++    console.log('input: StandardController');
++
++    // 1. Shift order A, B, Select, Start, Up, Down, Left, Right
++    const c1 = new StandardController();
++    c1.setButton(Button.A, true);
++    c1.setButton(Button.Start, true);
++    c1.setButton(Button.Right, true);
++    const bits = readAll(c1);
++    check('shift order A..Right', bits.slice(0, 8).join(',') === '1,0,0,1,0,0,0,1');
++    check('returns 1 after 8 reads', bits[8] === 1 && bits[9] === 1);
++
++    // Each individual button lands on its own read index
++    for (let b = 0; b < 8; b++) {
++        const c = new StandardController();
++        c.setButton(b as Button, true);
++        const got = readAll(c, 0);
++        const want = [0, 0, 0, 0, 0, 0, 0, 0];
++        want[b] = 1;
++        check(`button ${Button[b]} is read #${b + 1}`, got.join(',') === want.join(','));
++    }
++
++    // 2. Strobe held high: continuously reloads live state (reads = button A)
++    const c2 = new StandardController();
++    c2.setButton(Button.A, false);
++    c2.writeStrobe(1);
++    check('strobe high: read returns live A (0)', c2.read() === 0);
++    c2.setButton(Button.A, true);
++    check('strobe high: read returns live A (1)', c2.read() === 1);
++    c2.setButton(Button.B, true);
++    check('strobe high: still reports A, not B', c2.read() === 1 && c2.read() === 1);
++
++    // 3. Latch on falling edge; mid-sequence changes don't leak into this read burst
++    const c3 = new StandardController();
++    c3.setButton(Button.A, true);
++    c3.setButton(Button.B, false);
++    c3.writeStrobe(1);
++    c3.writeStrobe(0);
++    check('latched A', c3.read() === 1);
++    c3.setButton(Button.B, true); // pressed after latch
++    check('B change not visible until re-latch', c3.read() === 0);
++    const afterRelatch = readAll(c3);
++    check('re-latch picks up new B', afterRelatch[0] === 1 && afterRelatch[1] === 1);
++
++    // 4. Strobe written repeatedly high then low still latches correctly
++    const c4 = new StandardController();
++    c4.setButton(Button.Up, true);
++    c4.writeStrobe(1);
++    c4.writeStrobe(1);
++    c4.writeStrobe(0);
++    const upBits = readN(c4, 8);
++    check('repeated strobe high harmless', upBits.join(',') === '0,0,0,0,1,0,0,0');
++
++    // 5. NullController sanity
++    const nc = new NullController();
++    nc.writeStrobe(1);
++    nc.writeStrobe(0);
++    check('NullController always reads 1', nc.read() === 1 && nc.read() === 1);
++
++    // 6. InputMux merges sources without clobbering
++    console.log('input: InputMux');
++    const pad = new StandardController();
++    const mux = new InputMux(pad);
++    mux.setButton(Button.A, true);        // "keyboard" A
++    mux.setGamepadMask(1 << Button.Left); // "gamepad" Left
++    const muxBits = readAll(pad, 0);
++    check('mux merges keyboard+gamepad', muxBits.join(',') === '1,0,0,0,0,0,1,0');
++    mux.setGamepadMask(0); // gamepad released; keyboard A still held
++    const muxBits2 = readAll(pad, 0);
++    check('gamepad release does not clobber keyboard', muxBits2[0] === 1 && muxBits2[6] === 0);
++    mux.setButton(Button.A, false);
++    check('mux release propagates', readAll(pad, 0).every(b => b === 0));
++
++    if (failures > 0) {
++        console.error(`input: ${failures} failure(s)`);
++        process.exit(1);
++    }
++    console.log('input: PASS');
++}
++
++main();

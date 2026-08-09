@@ -20,6 +20,8 @@ npm start              # serve dist/ and play in a browser
 npm test               # nestest CPU golden-log diff + smb.nes headless smoke test
 npm run test:nestest   # CPU only: diff against test/fixtures/nestest.log (8991 lines)
 npm run test:smoke     # headless: node test/run smoke <rom> [frames]  (default smb.nes, 120 frames)
+npm run test:unit      # mappers + input + apu + ppu self-tests
+npm run test:play      # headless gameplay: boots smb.nes, presses Start, walks Mario right
 ```
 
 Tests bundle TypeScript with esbuild and run under plain Node — **never use
@@ -81,8 +83,11 @@ function createCartridge(romBytes: Uint8Array): Cartridge;
 
 ### Controller (`src/interfaces/controller.ts`)
 `writeStrobe(value: number): void`; `read(): number` (next serial bit, 0 or 1;
-return 1 after the 8 standard buttons). `Button` enum: A, B, Select, Start,
-Up, Down, Left, Right (shift order A first). `NullController` is the default.
+a connected pad returns 1 after the 8 standard buttons). `Button` enum: A, B,
+Select, Start, Up, Down, Left, Right (shift order A first). `NullController`
+(disconnected port, the default) must return **0** — returning 1 makes an
+unplugged port 2 look fully pressed and breaks games (SMB compares
+`pad1|pad2` to exact values on its title screen).
 
 ## Agent roster
 
@@ -101,8 +106,9 @@ self-test file under `test/` named after your component.
 
 ### Integrator (parent session) owns
 `src/nes.ts`, `src/emulator.ts`, `src/index.ts` (except the marked keyboard
-section), `src/util/**`, `src/interfaces/memory-bus.ts`, `test/run.js`,
-`test/nestest.ts`, `test/smoke.ts`, `build.js`, `package.json`, this file.
+section), `src/util/**`, `src/interfaces/memory-bus.ts`, `src/interfaces/controller.ts`,
+`test/run.js`, `test/nestest.ts`, `test/smoke.ts`, `test/play-smb.ts`,
+`build.js`, `package.json`, this file.
 
 ## Rules
 
@@ -122,3 +128,8 @@ section), `src/util/**`, `src/interfaces/memory-bus.ts`, `test/run.js`,
 8. Do not modify, move, or delete the ROM files in `src/game/`.
 9. Do not leave the project directory for any reason without explicit consent
    from the user.
+10. NEVER run `git stash` / `git stash pop` — the stash stack is repo-global
+    and races with other agents' worktrees. Commit WIP on your branch instead.
+11. Logging: `logger.log(level, () => \`...\`)` — always pass a lazy lambda so
+    disabled log levels cost nothing (eager template strings made frames ~4×
+    slower).

@@ -1,0 +1,209 @@
+{
+  "runId": "b12e1685",
+  "agent": "worker",
+  "task": "[Read from: /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-b12e1685-0/context.md, /var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-b12e1685-0/plan.md]\n\nYou are a delegated subagent running from a fork of the parent session. Treat the inherited conversation as reference-only context, not a live thread to continue. Do not continue or answer prior messages as if they are waiting for a reply. Your sole job is to execute the task below and return a focused result for that task using your tools.\n\nTask:\nYou are input-agent on a TypeScript NES emulator. FIRST read AGENTS.md in the repo root — it defines your file ownership and the Controller contract. Then read src/interfaces/controller.ts, src/nes.ts (controller wiring at $4016/$4017), and src/index.ts (your marked section).\n\nMission: implement NES controller input end-to-end so games are playable.\n1. Run `npm install` first.\n2. src/hardware/input/standard-controller.ts: StandardController implements Controller — 8-button shift register (Button enum order: A, B, Select, Start, Up, Down, Left, Right), writeStrobe: while strobe bit is 1, continuously reload the shift register from current button state; on 1->0 transition latch once; read() returns LSB then shifts, returning 1 after 8 reads (open bus behavior). API: setButton(button: Button, pressed: boolean). Keep it headless-safe (no DOM).\n3. src/hardware/input/keyboard.ts: KeyboardAdapter binding a StandardController to keydown/keyup. Defaults: ArrowUp/Down/Left/Right, KeyZ = B, KeyX = A, Enter = Start, ShiftRight (or ShiftLeft) = Select. Use e.code. preventDefault on handled keys so the page doesn't scroll. Constructor takes (controller, target: Window|HTMLElement). Provide dispose(). (DOM allowed here — this file is only imported by index.ts, never by hardware tests.)\n4. Optionally src/hardware/input/gamepad.ts: Gamepad API polling adapter mapping standard-pad buttons/axes to a StandardController, driven by an update() called once per frame. Only if straightforward.\n5. Wire into src/index.ts ONLY inside the marked 'input-agent section': in attachInput(), create a StandardController, call this.emulator.getNes().setController(0, controller), attach the keyboard adapter, and if you built gamepad support, hook its update() into the frame loop via a small exported hook. Do not modify anything outside the marked comments in index.ts.\n6. Verify: `npm run build` passes; `npm run test:smoke` and `npm run test:nestest` unaffected (baseline: smoke passes at 120 frames; nestest 4370 lines). Add test/input.ts (new file; runnable via `node test/run.js input`) proving: strobe latch semantics, serial shift order A..Right, returns 1 after 8 reads, re-latch behavior when strobe held high, and NullController sanity.\n7. Commit on your branch. Final report: test outputs, key mapping, cross-component needs. Do NOT touch other agents' files (cpu-2a03/, ppu, apu, game/, nes.ts, emulator.ts, AGENTS.md, package.json, existing test files) and stay inside the marked section of index.ts. Do not leave the project directory.",
+  "exitCode": 0,
+  "usage": {
+    "input": 144085,
+    "output": 10819,
+    "cacheRead": 956119,
+    "cacheWrite": 0,
+    "cost": 0,
+    "turns": 21
+  },
+  "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+  "attemptedModels": [
+    "fireworks/accounts/fireworks/models/kimi-k3:high"
+  ],
+  "modelAttempts": [
+    {
+      "model": "fireworks/accounts/fireworks/models/kimi-k3:high",
+      "success": true,
+      "exitCode": 0,
+      "usage": {
+        "input": 144085,
+        "output": 10819,
+        "cacheRead": 956119,
+        "cacheWrite": 0,
+        "cost": 0,
+        "turns": 21
+      }
+    }
+  ],
+  "durationMs": 219535,
+  "toolCount": 20,
+  "launchContractDigest": "4ecdb0fbf4c6a5a3526ca4b7d8b7179c035dc94821bb1d80dad8164771b913e0",
+  "launchResolvedExtensions": {
+    "version": 1,
+    "source": "launch-resolved",
+    "disableAmbientExtensions": false,
+    "runtime": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "configured": [],
+    "effective": [
+      "sha256:c154093d4266ba5f"
+    ],
+    "omitted": {
+      "runtime": 0,
+      "configured": 0,
+      "effective": 0
+    }
+  },
+  "acceptance": {
+    "status": "checked",
+    "evidenceStatus": "checked",
+    "explicit": false,
+    "effectiveAcceptance": {
+      "level": "checked",
+      "explicit": false,
+      "inferredReason": [
+        "write-capable worker/task"
+      ],
+      "criteria": [
+        {
+          "id": "criterion-1",
+          "must": "Implement the requested change without widening scope",
+          "evidence": [
+            "changed-files",
+            "tests-added",
+            "commands-run",
+            "residual-risks",
+            "no-staged-files"
+          ],
+          "severity": "required"
+        }
+      ],
+      "evidence": [
+        "changed-files",
+        "tests-added",
+        "commands-run",
+        "residual-risks",
+        "no-staged-files"
+      ],
+      "verify": [],
+      "stopRules": []
+    },
+    "inferredReason": [
+      "write-capable worker/task"
+    ],
+    "criteria": [
+      {
+        "id": "criterion-1",
+        "must": "Implement the requested change without widening scope",
+        "evidence": [
+          "changed-files",
+          "tests-added",
+          "commands-run",
+          "residual-risks",
+          "no-staged-files"
+        ],
+        "severity": "required"
+      }
+    ],
+    "runtimeChecks": [
+      {
+        "id": "criterion:criterion-1",
+        "status": "passed",
+        "message": "Required criterion 'criterion-1' satisfied."
+      },
+      {
+        "id": "evidence:changed-files",
+        "status": "passed",
+        "message": "changed-files evidence present."
+      },
+      {
+        "id": "evidence:tests-added",
+        "status": "passed",
+        "message": "tests-added evidence present."
+      },
+      {
+        "id": "evidence:commands-run",
+        "status": "passed",
+        "message": "commands-run evidence present."
+      },
+      {
+        "id": "evidence:residual-risks",
+        "status": "passed",
+        "message": "residual-risks evidence present."
+      },
+      {
+        "id": "evidence:no-staged-files",
+        "status": "passed",
+        "message": "no-staged-files evidence present."
+      },
+      {
+        "id": "no-staged-files",
+        "status": "passed",
+        "message": "No staged files detected."
+      }
+    ],
+    "verifyRuns": [],
+    "childReport": {
+      "criteriaSatisfied": [
+        {
+          "id": "criterion-1",
+          "status": "satisfied",
+          "evidence": "All mission items implemented (StandardController, KeyboardAdapter, GamepadAdapter, marked-section wiring, test/input.ts). Scope not widened: only src/hardware/input/** (new), test/input.ts (new), and the marked input-agent section of src/index.ts were touched; contracts in src/interfaces/controller.ts unchanged."
+        }
+      ],
+      "changedFiles": [
+        "src/hardware/input/standard-controller.ts",
+        "src/hardware/input/keyboard.ts",
+        "src/hardware/input/gamepad.ts",
+        "src/hardware/input/input-mux.ts",
+        "src/index.ts",
+        "test/input.ts"
+      ],
+      "testsAddedOrUpdated": [
+        "test/input.ts"
+      ],
+      "commandsRun": [
+        {
+          "command": "node test/run.js input",
+          "result": "passed",
+          "summary": "22/22 assertions ok (shift order, latch semantics, open-bus 1s, NullController, mux)"
+        },
+        {
+          "command": "npm run build",
+          "result": "passed",
+          "summary": "Build succeeded and static files copied"
+        },
+        {
+          "command": "node test/run.js smoke",
+          "result": "passed",
+          "summary": "smb.nes 120 frames, distinctColors=9, fbHash=5bc67098 — identical to baseline"
+        },
+        {
+          "command": "node test/run.js nestest",
+          "result": "passed",
+          "summary": "Unchanged baseline: 4370 golden lines matched, first mismatch still at line 4371 (CYC 1-cycle drift, pre-existing)"
+        }
+      ],
+      "validationOutput": [
+        "input: PASS (22 assertions)",
+        "smoke: smb.nes frames=120 cpuCycles=3951271 distinctColors=9 fbHash=5bc67098 — smoke: PASS",
+        "nestest: MISMATCH at golden line 4371 (same as pre-change baseline)"
+      ],
+      "residualRisks": [
+        "Gamepad polling runs on its own requestAnimationFrame loop rather than the emulator frame loop (integrator-owned); functionally equivalent in the browser",
+        "$4016/$4017 reads return only bit 0 (no open-bus bits 5-6); no known commercial game depends on this"
+      ],
+      "noStagedFiles": true,
+      "diffSummary": "New src/hardware/input/ module (controller, keyboard, gamepad, mux), port-1 wiring inside the marked section of index.ts, and a 22-assertion headless test",
+      "reviewFindings": [
+        "no blockers"
+      ],
+      "manualNotes": "Key mapping: Arrows=D-pad, X=A, Z=B, Enter=Start, Shift=Select. Controller instance persists across ROM reloads and is re-registered on each new Nes. Branch pi-parallel-b12e1685-0, commit b068b56."
+    }
+  },
+  "effects": {
+    "fileMutation": {
+      "status": "observed",
+      "expected": true,
+      "attempted": true
+    }
+  },
+  "transcriptPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/b12e1685_worker_0_transcript.jsonl",
+  "timestamp": 1786290788635
+}

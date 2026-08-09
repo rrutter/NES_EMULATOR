@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "runId": "b12e1685",
+  "mode": "parallel",
+  "source": "foreground",
+  "cwd": "/Users/rrutter81/AI/nes-emu/project",
+  "createdAt": 1786290568782,
+  "updatedAt": 1786290791227,
+  "groups": [
+    {
+      "stepIndex": 0,
+      "baseCommit": "25e9d1fdb5034f676a7615f9263237c5d22322b5",
+      "repoRoot": "/Users/rrutter81/AI/nes-emu/project",
+      "children": [
+        {
+          "index": 0,
+          "taskIndex": 0,
+          "agent": "worker",
+          "status": "completed",
+          "summary": "Done. Final report:\n\n## input-agent — final report\n\n**Branch:** `pi-parallel-b12e1685-0` (commit `b068b56`), worktree clean, nothing staged.\n\n### What was built\n- **`src/hardware/input/standard-controller.ts`** — `StandardController` implementing the `Controller` contract: 8-bit shift register, continuous reload while strobe is high, single latch on the 1→0 edge, LSB-first serial reads (A, B, Select, Start, Up, Down, Left, Right), shifts in 1s so reads after the 8 buttons return 1. Headless-safe (no DOM).\n- **`src/hardware/input/keyboard.ts`** — `KeyboardAdapter` using `e.code`: Arrows = D-pad, `KeyX` = A, `KeyZ` = B, `Enter` = Start, `ShiftLeft/Right` = Select. `preventDefault()` on handled keys, `dispose()`, and `releaseAll()` on window blur so keys never stick.\n- **`src/hardware/input/gamepad.ts`** — `GamepadAdapter` (standard-mapping buttons + left-stick with 0.4 dead zone), polled via `update()` once per frame.\n- **`src/hardware/input/input-mux.ts`** — `InputMux` merges keyboard + gamepad masks (OR) so the two sources never clobber each other; `StandardController` structurally satisfies the `ButtonSink` interface, so the mux stays optional.\n- **`src/index.ts`** — wired **only inside the marked section**: persistent `StandardController` on port 1 via `setController(0, ...)` (re-registered after ROM reloads), keyboard adapter on `window`, gamepad polled on its own `requestAnimationFrame` loop (started inside `attachInput`, since `runFrame` is integrator-owned and has no hook).\n- **`test/input.ts`** — 22 assertions: exact shift order per button, open-bus 1s, strobe-high live reload, latch isolation mid-burst, repeated-strobe safety, `NullController` sanity, mux merge/no-clobber/release.\n\n### Test outputs\n- `node test/run.js input` → **PASS** (22/22 assertions)\n- `npm run build` → **passed**\n- `node test/run.js smoke` → **PASS**, identical to baseline (`fbHash=5bc67098`, 120 frames)\n- `node test/run.js nestest` → unchanged baseline (mismatch at golden line 4371, 4370 matched)\n\n### Cross-component needs\n- None blocking. Optional: if the integrator later wants gamepad polling driven by the emulator frame loop instead of a separate rAF, `runFrame` would need to call a hook — current self-contained rAF polling works fine as-is.\n- Note for apu-agent/integrator: games often read `$4016` several times per frame; the contract returns bit 0 only (nes.ts already masks `& 0x01`), so no open-bus bits 5/6 are set. No commercial game requires them, but it's a known simplification.",
+          "outputPath": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/b12e1685_worker_0_output.md",
+          "sessionPath": "/Users/rrutter81/.pi/agent/sessions/--Users-rrutter81-AI-nes-emu--/2026-08-09T15-49-28-654Z_019fe736-fdce-75f8-93c1-ed22ff795c45.jsonl",
+          "patch": {
+            "path": "/Users/rrutter81/AI/nes-emu/project/.pi-subagents/artifacts/worktree-diffs/b12e1685/task-0-worker.patch",
+            "branch": "pi-parallel-b12e1685-0",
+            "changed": true,
+            "diffStat": "src/hardware/input/gamepad.ts             |  72 ++++++++++++++++++\n src/hardware/input/input-mux.ts           |  47 ++++++++++++\n src/hardware/input/keyboard.ts            |  88 ++++++++++++++++++++++\n src/hardware/input/standard-controller.ts |  72 ++++++++++++++++++\n src/index.ts                              |  27 ++++++-\n test/input.ts                             | 120 ++++++++++++++++++++++++++++++\n 6 files changed, 423 insertions(+), 3 deletions(-)",
+            "filesChanged": 6,
+            "insertions": 423,
+            "deletions": 3
+          }
+        }
+      ],
+      "cleanup": {
+        "state": "complete",
+        "tasks": [
+          {
+            "index": 0,
+            "path": "/var/folders/k0/g_688s_d2dn9sb9jt3x6y2dw0000gn/T/pi-worktree-b12e1685-0",
+            "branch": "pi-parallel-b12e1685-0",
+            "worktreeRemoved": true,
+            "branchRemoved": true
+          }
+        ],
+        "pruned": true
+      }
+    }
+  ]
+}
