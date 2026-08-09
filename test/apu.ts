@@ -185,8 +185,51 @@ function peak(samples: Float32Array): number {
     check('5-step mode never raises frame IRQ', (apu.read(0x4015) & 0x40) === 0);
 }
 
-if (failures > 0) {
-    console.error(`apu: ${failures} test(s) FAILED`);
-    process.exit(1);
+// 9. Exact sample rate: one full second of CPU cycles -> 44100 samples (±1%)
+{
+    const apu = new Apu2A03(silentBus());
+    const CPU_HZ = 1789773;
+    let n = 0;
+    // Drain in ~50 ms chunks, as a real audio callback would; the queue cap
+    // (16K samples) intentionally discards backlog if never drained.
+    for (let i = 0; i < 20; i++) {
+        apu.step(Math.floor(CPU_HZ / 20));
+        n += apu.drainSamples().length;
+    }
+    check('exact sample rate: 1s of CPU cycles -> 44100 samples ±1%',
+        n >= 44100 * 0.99 && n <= 44100 * 1.01, `got ${n}`);
 }
-console.log('apu: all tests passed.');
+
+// 10. Sample phase is preserved across drains (no drift when draining mid-stream)
+{
+    const apu = new Apu2A03(silentBus());
+    const CPU_HZ = 1789773;
+    let total = 0;
+    for (let i = 0; i < 10; i++) {
+        apu.step(Math.floor(CPU_HZ / 10));
+        total += apu.drainSamples().length; // drain every 100ms
+    }
+    check('10x 100ms drains sum to 44100 ±1%', total >= 44100 * 0.99 && total <= 44100 * 1.01,
+        `got ${total}`);
+}
+
+// 11. Browser glue must import and construct cleanly in Node (no window)
+async function browserGlueCheck(): Promise<void> {
+    const mod = await import('../src/audio/audio-player');
+    const player = new mod.ApuAudioPlayer({ drainSamples: () => new Float32Array(4) });
+    player.start(); // must no-op headless without throwing
+    player.stop();
+    player.setSource({ drainSamples: () => new Float32Array(0) });
+    check('ApuAudioPlayer imports and runs headless without exceptions', true);
+}
+
+browserGlueCheck().then(() => {
+    if (failures > 0) {
+        console.error(`apu: ${failures} test(s) FAILED`);
+        process.exit(1);
+    }
+    console.log('apu: all tests passed.');
+}).catch((err) => {
+    console.error('apu: browser-glue check threw', err);
+    process.exit(1);
+});

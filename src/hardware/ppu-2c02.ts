@@ -73,6 +73,11 @@ export class Ppu2C02 {
     private oddFrame: boolean = false;
     private nmiLine: boolean = false;
 
+    // Diagnostics (read-only for tests): where sprite-0 hit last fired.
+    public debugSprite0Hit: { frame: number; scanline: number; dot: number; v: number; fineX: number } =
+        { frame: -1, scanline: -1, dot: -1, v: 0, fineX: 0 };
+    public debugSprite0HitCountThisFrame: number = 0;
+
     // Memory
     private nametables: Uint8Array = new Uint8Array(0x1000); // 4KB so four-screen works
     private paletteRam: Uint8Array = new Uint8Array(32);
@@ -356,6 +361,12 @@ export class Ppu2C02 {
         // background+sprite rendering on, and not in a clipped left column.
         if (sprPixel !== 0 && this.sprLineIsZero[x] !== 0 && bgPixel !== 0 && x < 255) {
             if (x >= 8 || ((this.mask & 0x02) && (this.mask & 0x04))) {
+                if ((this.status & 0x40) === 0) {
+                    this.debugSprite0Hit = { frame: this.frame, scanline: this.scanline, dot: this.dot, v: this.v, fineX: this.fineX };
+                    this.debugSprite0HitCountThisFrame = 1;
+                } else {
+                    this.debugSprite0HitCountThisFrame++;
+                }
                 this.setStatusFlag(0x40, true);
             }
         }

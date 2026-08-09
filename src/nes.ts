@@ -83,19 +83,25 @@ export class Nes implements MemoryBus {
         }
     }
 
-    /** Execute one CPU instruction and clock PPU/APU by the elapsed cycles. */
+    /**
+     * Execute one CPU instruction and clock PPU/APU by the ACTUAL elapsed CPU
+     * cycles — including OAM-DMA stalls and NMI/IRQ entry overhead, which
+     * cpu.step()'s return value does not cover.
+     */
     step(): number {
-        const cpuCycles = this.cpu.step();
-        if (cpuCycles === 0) {
+        const before = this.cpu.getCycles();
+        const instructionCycles = this.cpu.step();
+        if (instructionCycles === 0) {
             throw new Error(`CPU halted on unknown opcode at ${this.cpu.toString()}`);
         }
-        this.ppu.step(cpuCycles);
-        this.apu.step(cpuCycles);
+        const elapsed = this.cpu.getCycles() - before;
+        this.ppu.step(elapsed);
+        this.apu.step(elapsed);
         const cart = this.cartridge as { irqPending?: () => boolean };
         if (cart.irqPending && cart.irqPending()) {
             this.cpu.triggerIRQ();
         }
-        return cpuCycles;
+        return elapsed;
     }
 
     getCpu(): Cpu { return this.cpu; }

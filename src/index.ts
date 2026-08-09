@@ -36,13 +36,16 @@ class NesEmulator {
     }
 
     start() {
-        // AudioContext requires a user gesture; start() is always called from one.
+        // Audio glue: create once, follow the current APU, retry resume on
+        // every call (autoplay policies suspend contexts created pre-gesture).
         if (!this.audio) {
             this.audio = new ApuAudioPlayer(this.emulator.getNes().getApu());
         }
         this.audio.start();
         if (!this.running) {
             this.running = true;
+            this.lastTimestamp = null;
+            this.frameAccumulator = 0;
             this.runFrame();
         }
     }
@@ -52,6 +55,9 @@ class NesEmulator {
         if (this.animationFrameId !== null) {
             cancelAnimationFrame(this.animationFrameId);
             this.animationFrameId = null;
+        }
+        if (this.audio) {
+            this.audio.stop();
         }
     }
 
@@ -64,14 +70,39 @@ class NesEmulator {
         this.stop();
         this.emulator = new Emulator(createCartridge(romBytes));
         this.attachInput();
-        this.audio = null; // re-created on next start() against the new APU
+        if (this.audio) {
+            // Keep the running AudioContext; just follow the new APU instance.
+            this.audio.setSource(this.emulator.getNes().getApu());
+        }
     }
 
-    private runFrame() {
+    // NTSC NES runs at ~60.0988 fps. Pace emulation to wall-clock time so the
+    // game speed (and scroll smoothness) is independent of the display's rAF
+    // rate (60Hz, 120Hz ProMotion, etc.).
+    private static readonly FRAME_MS = 1000 / 60.0988;
+    private lastTimestamp: number | null = null;
+    private frameAccumulator = 0;
+
+    private runFrame(timestamp?: number) {
         if (!this.running) return;
-        this.emulator.stepFrame();
+        if (timestamp === undefined || this.lastTimestamp === null) {
+            // First tick (or manual call): run exactly one frame.
+            this.emulator.stepFrame();
+            this.frameAccumulator = 0;
+        } else {
+            // Cap catch-up debt so background-tab throttling can't spiral.
+            this.frameAccumulator += Math.min(timestamp - this.lastTimestamp, 100);
+            let steps = 0;
+            while (this.frameAccumulator >= NesEmulator.FRAME_MS && steps < 3) {
+                this.emulator.stepFrame();
+                this.frameAccumulator -= NesEmulator.FRAME_MS;
+                steps++;
+            }
+            if (steps === 3) this.frameAccumulator = 0; // drop backlog
+        }
+        this.lastTimestamp = timestamp ?? null;
         this.renderFrame();
-        this.animationFrameId = requestAnimationFrame(() => this.runFrame());
+        this.animationFrameId = requestAnimationFrame((t) => this.runFrame(t));
     }
 
     private renderFrame() {
