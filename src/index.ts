@@ -1,5 +1,10 @@
 import { Emulator } from './emulator';
 import { createCartridge } from './game/cartridge';
+// input-agent imports (part of the marked input-agent section)
+import { StandardController } from './hardware/input/standard-controller';
+import { InputMux } from './hardware/input/input-mux';
+import { KeyboardAdapter } from './hardware/input/keyboard';
+import { GamepadAdapter } from './hardware/input/gamepad';
 
 // Integration-owned browser entry point — see AGENTS.md.
 
@@ -74,10 +79,26 @@ class NesEmulator {
      * input-agent may replace the body of attachInput() and add imports from
      * src/hardware/input/**. Everything else in this file is integrator-owned.
      */
+    private inputController: StandardController | null = null;
+    private inputMux: InputMux | null = null;
+    private keyboardAdapter: KeyboardAdapter | null = null;
+    private gamepadAdapter: GamepadAdapter | null = null;
+
     public attachInput() {
-        // TODO(input-agent): create StandardController, register it via
-        // this.emulator.getNes().setController(0, controller), and bind
-        // keyboard (and optionally gamepad) events to it.
+        // One controller persists across ROM reloads; each new Nes instance
+        // gets it re-registered on port 1 ($4016).
+        if (!this.inputController) {
+            this.inputController = new StandardController();
+            this.inputMux = new InputMux(this.inputController);
+            this.keyboardAdapter = new KeyboardAdapter(this.inputMux, window);
+            this.gamepadAdapter = new GamepadAdapter(this.inputMux);
+            const pollGamepad = () => {
+                this.gamepadAdapter!.update();
+                requestAnimationFrame(pollGamepad);
+            };
+            requestAnimationFrame(pollGamepad);
+        }
+        this.emulator.getNes().setController(0, this.inputController);
     }
     /* ===== END input-agent section ===== */
 }
