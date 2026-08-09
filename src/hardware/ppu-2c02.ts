@@ -1,11 +1,10 @@
-import { Cpu } from './cpu-2a03/cpu';
 import palette from '../data/palette.json';
-import { MemoryBus } from "../interfaces/memory-bus";
+import { Cartridge, Mirroring } from '../interfaces/cartridge';
 import { Logger } from "../util/logger";
 
 export class Ppu2C02 {
-    private bus: MemoryBus;
-    private cpu: Cpu;
+    private cartridge: Cartridge;
+    private onNmi: () => void;
     private logger: Logger;
 
     // PPU Registers
@@ -39,14 +38,22 @@ export class Ppu2C02 {
     private cycles: number = 0; // Total PPU cycles
     private isVBlank: boolean = false;
 
-    private mirroring: 'horizontal' | 'vertical' = 'horizontal'; // Default for Donkey Kong
+    // Framebuffer: RGBA, 256x240
+    private frameBuffer: Uint8ClampedArray = new Uint8ClampedArray(256 * 240 * 4);
 
-    constructor(bus: MemoryBus, cpu: Cpu, mirroring: 'horizontal' | 'vertical' = 'horizontal') {
-        this.bus = bus;
-        this.cpu = cpu;
+    constructor(cartridge: Cartridge, onNmi: () => void) {
+        this.cartridge = cartridge;
+        this.onNmi = onNmi;
         this.logger = new Logger('PPU', 1); // Create internal Logger with PPU prefix
-        this.mirroring = mirroring;
         this.reset();
+    }
+
+    getFrameCount(): number {
+        return this.frame;
+    }
+
+    private getMirroring(): Mirroring {
+        return this.cartridge.getMirroring();
     }
 
     reset() {
@@ -99,7 +106,7 @@ export class Ppu2C02 {
                 this.ppustatus |= 0x80; // Set VBlank flag
                 this.logger.log(1, `VBlank started at frame ${this.frame}, scanline ${this.scanline}`);
                 if (this.ppuctrl & 0x80) {
-                    this.cpu.triggerNMI();
+                    this.onNmi();
                     this.logger.log(1, `NMI triggered at frame ${this.frame}`);
                 }
             }
@@ -186,7 +193,7 @@ export class Ppu2C02 {
     private readVram(address: number): number {
         address &= 0x3FFF;
         if (address < 0x2000) {
-            return (this.bus as any).cartridge.read(address);
+            return this.cartridge.ppuRead(address);
         } else if (address >= 0x3F00) {
             const palIndex = address & 0x1F;
             if (palIndex >= 0x10 && (palIndex % 4 === 0)) {
@@ -202,7 +209,8 @@ export class Ppu2C02 {
     private writeVram(address: number, value: number): void {
         address &= 0x3FFF;
         if (address < 0x2000) {
-            return; // Ignore CHR ROM writes
+            this.cartridge.ppuWrite(address, value); // CHR-RAM when present
+            return;
         } else if (address >= 0x3F00) {
             const palIndex = address & 0x1F;
             if (palIndex >= 0x10 && (palIndex % 4 === 0)) {
@@ -220,7 +228,7 @@ export class Ppu2C02 {
         const baseAddress = address - 0x2000;
         const tableIndex = Math.floor(baseAddress / 0x400);
         let mirroredTable: number;
-        if (this.mirroring === 'vertical') {
+        if (this.getMirroring() === 'vertical') {
             mirroredTable = [0, 0, 1, 1][tableIndex]; // 2000/2800 -> 0, 2400/2C00 -> 1
         } else { // horizontal
             mirroredTable = [0, 1, 0, 1][tableIndex]; // 2000/2400 -> 0, 2800/2C00 -> 1
@@ -303,7 +311,7 @@ export class Ppu2C02 {
                 const tileX = Math.floor(totalPixelX / 8) % 32;
                 const px = totalPixelX % 8;
                 const ntSelectX = (Math.floor(totalPixelX / 256) % 2) ? (baseNt ^ 0x1) : baseNt; // Toggle nametable horizontally
-                const ntSelect = this.mirroring === 'vertical' ? ntSelectY : ntSelectX;
+                const ntSelect = this.getMirroring() === 'vertical' ? ntSelectY : ntSelectX;
 
                 // Fetch tile and attribute
                 const tileAddr = (0x2000 | (ntSelect << 10)) + tileY * 32 + tileX;
@@ -382,13 +390,16 @@ export class Ppu2C02 {
      * Renders a single frame (background and sprites).
      * @returns ImageData containing the rendered frame, or null if rendering is disabled
      */
-    renderFrame(): ImageData | null {
+    /**
+     * Renders a single frame (background and sprites) into the RGBA framebuffer.
+     * @returns the framebuffer (256x240x4), or null if rendering is disabled
+     */
+    getFrameBuffer(): Uint8ClampedArray | null {
         if (!(this.ppumask & 0x18)) { // Neither background nor sprite rendering enabled
             return null;
         }
 
-        const canvas = new ImageData(256, 240);
-        const data = canvas.data;
+        const data = this.frameBuffer;
         const backgroundPatterns = (this.ppuctrl & 0x10) ? 0x1000 : 0x0000; // Background pattern table
         const spritePatterns = (this.ppuctrl & 0x08) ? 0x1000 : 0x0000; // Sprite pattern table
 
@@ -402,7 +413,7 @@ export class Ppu2C02 {
             this.renderSprites(data, spritePatterns);
         }
 
-        return canvas;
+        return data;
     }
 
     private getColor(index: number): { r: number; g: number; b: number } {

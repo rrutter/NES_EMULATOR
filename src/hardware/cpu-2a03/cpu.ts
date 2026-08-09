@@ -594,6 +594,11 @@ export class Cpu {
         return this.cycles;
     }
 
+    /** Add wait cycles (e.g. OAM DMA stall). */
+    public stall(cycles: number) {
+        this.cycles += cycles;
+    }
+
     getCycles(): number {
         this.logger.log(3, `Get cycles: ${this.cycles}`);
         return this.cycles;

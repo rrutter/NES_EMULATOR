@@ -5,7 +5,11 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "node build.js",
-    "start": "npx serve dist"
+    "start": "npx serve dist",
+    "test": "npm run test:nestest && npm run test:smoke",
+    "test:nestest": "node test/run.js nestest",
+    "test:smoke": "node test/run.js smoke",
+    "test:unit": "node test/run.js mappers && node test/run.js input"
   },
   "devDependencies": {
     "esbuild": "^0.25.9",
