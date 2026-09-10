@@ -15,7 +15,7 @@ async function fetchRomBytes(url: string): Promise<Uint8Array> {
 }
 
 class NesEmulator {
-    private emulator: Emulator;
+    private emulator: Emulator | null = null;
     private canvas: HTMLCanvasElement;
     private ctx: CanvasRenderingContext2D;
     private running: boolean = false;
@@ -23,19 +23,31 @@ class NesEmulator {
     private audio: ApuAudioPlayer | null = null;
     private imageData: ImageData = new ImageData(256, 240);
 
-    constructor(romBytes: Uint8Array, canvasId: string) {
-        this.emulator = new Emulator(createCartridge(romBytes));
+    constructor(romBytes: Uint8Array | null, canvasId: string) {
+        if (romBytes) {
+            this.emulator = new Emulator(createCartridge(romBytes));
+        }
         this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
         this.ctx = this.canvas.getContext('2d')!;
         this.ctx.imageSmoothingEnabled = false; // Pixelated rendering
+        if (!romBytes) {
+            // Idle screen when no default ROM is bundled
+            this.ctx.fillStyle = '#000';
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            this.ctx.fillStyle = '#888';
+            this.ctx.font = '12px monospace';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText('Choose File to load a ROM (.nes)', this.canvas.width / 2, this.canvas.height / 2);
+        }
         this.attachInput();
     }
 
-    getEmulator(): Emulator {
+    getEmulator(): Emulator | null {
         return this.emulator;
     }
 
     start() {
+        if (!this.emulator) return; // no ROM loaded yet
         // Audio glue: create once, follow the current APU, retry resume on
         // every call (autoplay policies suspend contexts created pre-gesture).
         if (!this.audio) {
@@ -62,6 +74,7 @@ class NesEmulator {
     }
 
     stepFrame() {
+        if (!this.emulator) return;
         this.emulator.stepFrame();
         this.renderFrame();
     }
@@ -74,6 +87,7 @@ class NesEmulator {
             // Keep the running AudioContext; just follow the new APU instance.
             this.audio.setSource(this.emulator.getNes().getApu());
         }
+        this.start(); // a ROM chosen by hand is a gesture — just play it
     }
 
     // NTSC NES runs at ~60.0988 fps. Pace emulation to wall-clock time so the
@@ -84,7 +98,7 @@ class NesEmulator {
     private frameAccumulator = 0;
 
     private runFrame(timestamp?: number) {
-        if (!this.running) return;
+        if (!this.running || !this.emulator) return;
         if (timestamp === undefined || this.lastTimestamp === null) {
             // First tick (or manual call): run exactly one frame.
             this.emulator.stepFrame();
@@ -106,6 +120,7 @@ class NesEmulator {
     }
 
     private renderFrame() {
+        if (!this.emulator) return;
         const buffer = this.emulator.getNes().getPpu().getFrameBuffer();
         if (buffer) {
             this.imageData.data.set(buffer);
@@ -139,13 +154,21 @@ class NesEmulator {
             };
             requestAnimationFrame(pollGamepad);
         }
-        this.emulator.getNes().setController(0, this.inputController);
+        this.emulator?.getNes().setController(0, this.inputController);
     }
     /* ===== END input-agent section ===== */
 }
 
 async function main() {
-    const romBytes = await fetchRomBytes('game/smb.nes');
+    // Default ROM (game/smb.nes) is optional — it isn't committed to the repo
+    // (commercial ROMs can't be distributed). If absent, the page loads clean
+    // and the user picks a ROM via the file input.
+    let romBytes: Uint8Array | null = null;
+    try {
+        romBytes = await fetchRomBytes('game/smb.nes');
+    } catch {
+        console.info('No bundled default ROM (game/smb.nes) — use Choose File to load one.');
+    }
     const emulator = new NesEmulator(romBytes, 'nes-screen');
 
     document.getElementById('start')!.addEventListener('click', () => emulator.start());
