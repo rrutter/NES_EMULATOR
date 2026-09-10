@@ -9,8 +9,9 @@ import { ApuAudioPlayer } from './audio/audio-player';
 
 // Integration-owned browser entry point — see AGENTS.md.
 
-async function fetchRomBytes(url: string): Promise<Uint8Array> {
+async function fetchRomBytes(url: string): Promise<Uint8Array | null> {
     const response = await fetch(url);
+    if (!response.ok) return null; // 404 page bytes are not a ROM
     return new Uint8Array(await response.arrayBuffer());
 }
 
@@ -163,10 +164,8 @@ async function main() {
     // Default ROM (game/smb.nes) is optional — it isn't committed to the repo
     // (commercial ROMs can't be distributed). If absent, the page loads clean
     // and the user picks a ROM via the file input.
-    let romBytes: Uint8Array | null = null;
-    try {
-        romBytes = await fetchRomBytes('game/smb.nes');
-    } catch {
+    const romBytes = await fetchRomBytes('game/smb.nes');
+    if (!romBytes) {
         console.info('No bundled default ROM (game/smb.nes) — use Choose File to load one.');
     }
     const emulator = new NesEmulator(romBytes, 'nes-screen');
